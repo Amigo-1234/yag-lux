@@ -1,6 +1,10 @@
 # Deployment
 
-Nothing has been deployed. These steps have not been run against a real host, so do a full test order after following them.
+## Design preview without a database
+
+Set `TEMP_DB=1` and leave `DATABASE_URL` empty. The build bakes the catalogue into an in-memory database, so every page works, but bags, orders, messages and accounts vanish when the server sleeps, and there is no admin login. Use it only to look at the design.
+
+To switch to the real thing, follow the steps below, set `DATABASE_URL`, delete `TEMP_DB` and redeploy.
 
 ## 1. Database and files
 

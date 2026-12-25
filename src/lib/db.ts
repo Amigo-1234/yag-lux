@@ -1,7 +1,8 @@
 import "server-only";
 import postgres from "postgres";
+import { tempDb, tempSocket } from "./temp-db";
 
-const url = process.env.DATABASE_URL ?? (process.env.NODE_ENV === "production" && !process.env.ALLOW_LOCAL_DB ? "" : "postgres://yaglux@127.0.0.1:54329/yaglux");
+const url = tempDb ? "postgres://postgres@localhost/postgres" : process.env.DATABASE_URL ?? (process.env.NODE_ENV === "production" && !process.env.ALLOW_LOCAL_DB ? "" : "postgres://yaglux@127.0.0.1:54329/yaglux");
 if (!url && process.env.NEXT_PHASE !== "phase-production-build") throw new Error("DATABASE_URL is not set");
 
 const make = () => postgres(url, {
@@ -9,6 +10,8 @@ const make = () => postgres(url, {
   prepare: false, // works through Supabase's transaction pooler
   idle_timeout: 30,
   onnotice: () => {},
+  // the in-memory engine has a single session, so it gets a single connection
+  ...(tempDb ? { socket: tempSocket as never, idle_timeout: undefined, max: 1 } : {}),
   types: { bigint: { to: 20, from: [20], parse: (v: string) => Number(v), serialize: (v: number) => String(v) } },
 });
 const g = globalThis as unknown as { __sql?: ReturnType<typeof make> };

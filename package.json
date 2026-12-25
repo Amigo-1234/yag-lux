@@ -8,11 +8,12 @@
   },
   "scripts": {
     "dev": "next dev -p 3100",
-    "build": "next build",
+    "build": "node scripts/temp-db.mjs && next build",
     "start": "next start -p ${PORT:-3100}",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "test": "vitest run",
+    "test:pool": "DATABASE_POOL=1 vitest run",
     "test:e2e": "playwright test",
     "assets": "node scripts/build-assets.mjs",
     "db:start": "bash scripts/local-db.sh start",
@@ -23,6 +24,8 @@
     "test:e2e:build": "NEXT_DIST_DIR=.next-prod next build"
   },
   "dependencies": {
+    "@electric-sql/pglite": "^0.6.4",
+    "@electric-sql/pglite-socket": "^0.3.5",
     "@hookform/resolvers": "^7.0.29",
     "gsap": "^3.15.1",
     "lucide-react": "^1.96.0",

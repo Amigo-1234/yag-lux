@@ -25,14 +25,14 @@ export type FullOrder = Order & { items: OrderItem[]; events: OrderEvent[]; ship
 
 // ───────────── shipping options ─────────────
 export type ShipOption = { id: string; name: string; kind: string; cost: number; min_days: number | null; max_days: number | null; rate_status: string };
-export async function shippingOptions(country: string, state: string, lines: BagLine[], discounted: number, freeShipping: boolean, db: Db = sql): Promise<ShipOption[]> {
-  const { store } = await getSettings();
+export async function shippingOptions(country: string, state: string, lines: BagLine[], discounted: number, freeShipping: boolean, db: Db = sql, storeMode?: "preview" | "live"): Promise<ShipOption[]> {
+  const mode = storeMode ?? (await getSettings()).store.mode;
   // most specific zone wins: matching state, then whole country, then "everywhere else"
   const [zone] = await db<{ id: string }[]>`select id from shipping_zones where active and (${country} = any(countries) or '*' = any(countries))
     and (states = '{}' or lower(${state}) = any(select lower(s) from unnest(states) s)) order by (states <> '{}') desc, (${country} = any(countries)) desc, sort limit 1`;
   if (!zone) return [];
   const ms = await db<(ShipOption & { rate_minor: number | null; per_kg_minor: number; free_over_minor: number | null })[]>`select id, name, kind, rate_minor, per_kg_minor, free_over_minor, min_days, max_days, rate_status from shipping_methods where zone_id = ${zone.id} and active order by sort`;
-  return ms.flatMap((m) => { const cost = shippingCost(m, priceLines(lines), discounted, freeShipping); return cost == null || (store.mode === "live" && m.rate_status !== "confirmed") ? [] : [{ id: m.id, name: m.name, kind: m.kind, cost, min_days: m.min_days, max_days: m.max_days, rate_status: m.rate_status }]; });
+  return ms.flatMap((m) => { const cost = shippingCost(m, priceLines(lines), discounted, freeShipping); return cost == null || (mode === "live" && m.rate_status !== "confirmed") ? [] : [{ id: m.id, name: m.name, kind: m.kind, cost, min_days: m.min_days, max_days: m.max_days, rate_status: m.rate_status }]; });
 }
 
 // ───────────── stock holds ─────────────
@@ -71,7 +71,7 @@ export async function createOrder(input: CheckoutInput): Promise<Order> {
     const [dupe] = await tx<Order[]>`select * from orders where checkout_key = ${input.checkoutKey}`;
     if (dupe) return dupe;
     await tx`select id from carts where id = ${input.cartId} for update`;
-    const lines = (await loadLines(input.cartId, tx)).filter((l) => !l.saved);
+    const lines = (await loadLines(input.cartId, tx, store.mode)).filter((l) => !l.saved);
     if (!lines.length) throw new CheckoutError("Your bag is empty.");
     const bad = lines.find((l) => l.issue);
     if (bad) throw new CheckoutError(`${bad.name} in ${bad.colour}, ${bad.size}: ${bad.issue!.toLowerCase()}. Update your bag to continue.`);
@@ -83,7 +83,7 @@ export async function createOrder(input: CheckoutInput): Promise<Order> {
       discount = r.discountMinor; freeShip = r.freeShipping; code = r.coupon.code;
     }
     const subtotal = subtotalOf(priceLines(lines));
-    const method = (await shippingOptions(input.address.country, input.address.state, lines, subtotal - discount, freeShip, tx)).find((m) => m.id === input.shippingMethodId);
+    const method = (await shippingOptions(input.address.country, input.address.state, lines, subtotal - discount, freeShip, tx, store.mode)).find((m) => m.id === input.shippingMethodId);
     if (!method) throw new CheckoutError("Choose a delivery option for this address.");
     const gift = input.giftWrap && commerce.gift_wrap_enabled ? commerce.gift_wrap_minor : 0;
     const t = totals({ subtotal, discount, shipping: method.cost, gift, taxPercent: commerce.tax_percent });

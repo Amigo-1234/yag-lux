@@ -4,6 +4,8 @@ const config: NextConfig = {
   poweredByHeader: false,
   devIndicators: false,
   turbopack: { root: import.meta.dirname },
+  serverExternalPackages: ["@electric-sql/pglite", "@electric-sql/pglite-socket"],
+  ...(process.env.TEMP_DB === "1" && !process.env.DATABASE_URL ? { outputFileTracingIncludes: { "/**": ["./temp-db.tar.gz", "./node_modules/@electric-sql/pglite/dist/{*.wasm,*.data,pg_trgm.tar.gz,pgcrypto.tar.gz}"] } } : {}),
   distDir: process.env.NEXT_DIST_DIR ?? ".next",
   images: {
     formats: ["image/webp"], qualities: [75], minimumCacheTTL: 2678400,

@@ -37,8 +37,9 @@ export async function mergeGuest(userId: string) {
     await tx`delete from wishlist_items where visitor_id = ${vid} and user_id is null`;
   });
 }
-export async function loadLines(cartId: string, db: Db = sql): Promise<BagLine[]> {
-  const { store } = await getSettings();
+/** Inside a transaction, pass the store mode: looking it up here would need a second connection and can deadlock a full pool. */
+export async function loadLines(cartId: string, db: Db = sql, storeMode?: "preview" | "live"): Promise<BagLine[]> {
+  const mode = storeMode ?? (await getSettings()).store.mode;
   const rows = await db<(Omit<BagLine, "purchasable" | "issue" | "saved"> & { saved_for_later: boolean; status: string; released: boolean; vactive: boolean; stock_ok: boolean; set_mode: string })[]>`
     select ci.id, ci.variant_id as "variantId", ci.bottom_variant_id as "bottomVariantId", ci.quantity, ci.saved_for_later, p.id as "productId", p.slug, p.name, p.status, p.set_mode,
       pc.name as colour, pc.slug as "colourSlug", pc.stage_hex as stage, case when b.id is null then v.size else 'Top ' || v.size || ', bottom ' || b.size end as size,
@@ -55,7 +56,7 @@ export async function loadLines(cartId: string, db: Db = sql): Promise<BagLine[]
   return rows.map(({ saved_for_later, status, released, vactive, stock_ok, set_mode, ...l }) => {
     const issue = status !== "active" || !vactive || !released ? "No longer available"
       : l.unitMinor == null ? "Price not confirmed yet"
-      : store.mode === "live" && (l.priceStatus !== "confirmed" || !stock_ok) ? "Not on sale yet"
+      : mode === "live" && (l.priceStatus !== "confirmed" || !stock_ok) ? "Not on sale yet"
       : set_mode === "split_sizes" && !l.bottomVariantId ? "Choose a bottom size"
       : l.max <= 0 ? "Sold out" : l.max < l.quantity ? `Only ${l.max} left` : null;
     return { ...l, saved: saved_for_later, issue, purchasable: !issue };

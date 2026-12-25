@@ -12,3 +12,4 @@ next-env.d.ts
 # kept on this computer: the repository is public
 yag-images/
 MISSING_CLIENT_INFORMATION.md
+temp-db.tar.gz

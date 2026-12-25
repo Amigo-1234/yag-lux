@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { getShipping, placeOrder } from "@/app/actions/shop";
 import { COUNTRIES, NG_STATES } from "@/lib/countries";
+import { uuid } from "@/lib/uuid";
 import { formatMoney } from "@/lib/money";
 import type { ShipOption } from "@/lib/orders";
 import { totals } from "@/lib/pricing";
@@ -18,7 +19,7 @@ type Saved = { id: string; label: string; full_name: string; phone: string; coun
 const blank = { country: "NG", state: "", city: "", line1: "", postal_code: "" };
 const H = ({ children }: { children: React.ReactNode }) => <h2 className="display mb-4 text-4xl">{children}</h2>;
 export function CheckoutForm({ user, addresses, commerce, preview, paystackTest }: { user: { email: string; full_name: string; phone: string | null } | null; addresses: Saved[]; commerce: Settings["commerce"]; preview: boolean; paystackTest: boolean }) {
-  const { bag, ready, reload } = useShop(), [key, setKey] = useState(() => crypto.randomUUID()), a0 = addresses[0];
+  const { bag, ready, reload } = useShop(), [key, setKey] = useState(() => uuid()), a0 = addresses[0];
   const { register, handleSubmit, control, setValue, setError, formState: { errors, isSubmitting } } = useForm<CheckoutValues>({ resolver: zodResolver(checkoutSchema) as never, mode: "onTouched", defaultValues: { fullName: a0?.full_name ?? user?.full_name ?? "", email: user?.email ?? "", phone: a0?.phone ?? user?.phone ?? "", address: a0 ? { country: a0.country, state: a0.state, city: a0.city, line1: a0.line1, postal_code: a0.postal_code } : blank, billing: null, shippingMethodId: "", notes: "", giftMessage: "", giftWrap: false, giftReceipt: false, saveAddress: !!user, expectedTotal: 0, checkoutKey: key } });
   const [country, state, method, wrap, billing, bcountry] = useWatch({ control, name: ["address.country", "address.state", "shippingMethodId", "giftWrap", "billing", "billing.country"] });
   const [opts, setOpts] = useState<ShipOption[] | null>(null), [err, setErr] = useState(""), sub = bag.subtotalMinor - bag.discountMinor;
@@ -30,7 +31,7 @@ export function CheckoutForm({ user, addresses, commerce, preview, paystackTest 
     try {
       const r = await placeOrder({ ...v, expectedTotal: t.total, checkoutKey: key });
       if (r.ok) { location.assign(r.data!.url); await new Promise(() => {}); }
-      else { setKey(crypto.randomUUID()); setErr(r.error); for (const [k, m] of Object.entries(r.fields ?? {})) setError(k as "email", { message: m }); void reload(); }
+      else { setKey(uuid()); setErr(r.error); for (const [k, m] of Object.entries(r.fields ?? {})) setError(k as "email", { message: m }); void reload(); }
     } catch { setErr("No connection. Nothing has been charged. Check your network and try again."); }
   });
   if (!ready) return <div className="wrap py-10"><div className="skeleton h-96" /></div>;

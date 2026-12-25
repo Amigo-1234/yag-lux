@@ -1,3 +1,5 @@
+import { z } from "zod";
+import { uuid } from "../src/lib/uuid";
 import { describe, expect, it } from "vitest";
 import { formatMoney, parseMoney } from "@/lib/money";
 import { applyCoupon, shippingCost, totals, type Coupon } from "@/lib/pricing";
@@ -18,3 +20,4 @@ describe("shipping and totals", () => {
   it("taxes the discounted goods only", () => expect(totals({ subtotal: 1000, discount: 100, shipping: 50, gift: 5, taxPercent: 7.5 })).toEqual({ tax: 68, total: 1023 }));
 });
 it("parses and formats naira", () => { expect(parseMoney("₦85,000")).toBe(8500000); expect(parseMoney("1.5")).toBe(150); expect(parseMoney(" ")).toBeNull(); expect(() => parseMoney("-5")).toThrow(); expect(formatMoney(8500000)).toContain("85,000"); });
+describe("uuid", () => { it("is a valid, unique v4 id", () => { const l = Array.from({ length: 200 }, uuid); for (const u of l) expect(z.uuidv4().safeParse(u).success, u).toBe(true); expect(new Set(l).size).toBe(200); }); });

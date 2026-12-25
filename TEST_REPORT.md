@@ -7,7 +7,7 @@
 | Typecheck and lint | Clean |
 | Production build | Passes |
 | `npm audit` | 0 known vulnerabilities |
-| Unit and integration | 44 of 44 pass |
+| Unit and integration | 45 of 45 pass |
 | Browser tests (Chromium, desktop and phone size) | 63 pass, 1 skipped on purpose (the width sweep runs once, on desktop) |
 
 ## Lighthouse, mobile, simulated slow 4G

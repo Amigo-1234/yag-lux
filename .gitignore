@@ -1,0 +1,14 @@
+node_modules/
+.next/
+.next-*/
+.data/
+.env*
+!.env.example
+test-results/
+playwright-report/
+*.tsbuildinfo
+next-env.d.ts
+.DS_Store
+# kept on this computer: the repository is public
+yag-images/
+MISSING_CLIENT_INFORMATION.md

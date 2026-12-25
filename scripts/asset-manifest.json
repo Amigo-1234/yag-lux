@@ -1,0 +1,398 @@
+{
+ "acid-stripe-blue-bottom": {
+  "w": 580,
+  "h": 962
+ },
+ "acid-stripe-blue-photo": {
+  "w": 1284,
+  "h": 1924
+ },
+ "acid-stripe-blue-set": {
+  "w": 1000,
+  "h": 1250
+ },
+ "acid-stripe-blue-top": {
+  "w": 923,
+  "h": 724
+ },
+ "bubble-flares-checker": {
+  "w": 625,
+  "h": 1258
+ },
+ "bubble-flares-checker-photo": {
+  "w": 1284,
+  "h": 1678
+ },
+ "bubble-flares-green": {
+  "w": 622,
+  "h": 1257
+ },
+ "bubble-flares-green-photo": {
+  "w": 1284,
+  "h": 1650
+ },
+ "bubble-jacket-checker": {
+  "w": 1143,
+  "h": 942
+ },
+ "bubble-jacket-checker-photo": {
+  "w": 1284,
+  "h": 1662
+ },
+ "bubble-jacket-green": {
+  "w": 1141,
+  "h": 937
+ },
+ "bubble-jacket-green-photo": {
+  "w": 1284,
+  "h": 1636
+ },
+ "cargo-desert-camo-bottom": {
+  "w": 396,
+  "h": 653
+ },
+ "cargo-desert-camo-photo": {
+  "w": 1080,
+  "h": 708
+ },
+ "cargo-desert-camo-set": {
+  "w": 1000,
+  "h": 1250
+ },
+ "cargo-desert-camo-top": {
+  "w": 538,
+  "h": 663
+ },
+ "contour-black-bottom": {
+  "w": 587,
+  "h": 944
+ },
+ "contour-black-photo": {
+  "w": 1278,
+  "h": 1694
+ },
+ "contour-black-set": {
+  "w": 1000,
+  "h": 1250
+ },
+ "contour-black-top": {
+  "w": 849,
+  "h": 614
+ },
+ "contour-indigo-bottom": {
+  "w": 587,
+  "h": 943
+ },
+ "contour-indigo-photo": {
+  "w": 1284,
+  "h": 1704
+ },
+ "contour-indigo-set": {
+  "w": 1000,
+  "h": 1250
+ },
+ "contour-indigo-top": {
+  "w": 847,
+  "h": 616
+ },
+ "contour-red-bottom": {
+  "w": 588,
+  "h": 943
+ },
+ "contour-red-photo": {
+  "w": 1284,
+  "h": 1684
+ },
+ "contour-red-set": {
+  "w": 1000,
+  "h": 1250
+ },
+ "contour-red-top": {
+  "w": 850,
+  "h": 614
+ },
+ "patchwork-denim-bottom": {
+  "w": 412,
+  "h": 657
+ },
+ "patchwork-denim-photo": {
+  "w": 1080,
+  "h": 708
+ },
+ "patchwork-denim-set": {
+  "w": 1000,
+  "h": 1250
+ },
+ "patchwork-denim-top": {
+  "w": 538,
+  "h": 664
+ },
+ "portrait-tee-black": {
+  "w": 914,
+  "h": 730
+ },
+ "portrait-tee-black-photo": {
+  "w": 996,
+  "h": 1280
+ },
+ "portrait-tee-white": {
+  "w": 993,
+  "h": 792
+ },
+ "portrait-tee-white-photo": {
+  "w": 1080,
+  "h": 1388
+ },
+ "raglan-crop-black-white": {
+  "w": 1164,
+  "h": 769
+ },
+ "raglan-crop-black-white-photo": {
+  "w": 1204,
+  "h": 1600
+ },
+ "script-long-sleeve-white": {
+  "w": 1227,
+  "h": 1014
+ },
+ "script-long-sleeve-white-photo": {
+  "w": 1284,
+  "h": 1531
+ },
+ "snapback-black-red-back": {
+  "w": 371,
+  "h": 280
+ },
+ "snapback-black-red-front": {
+  "w": 365,
+  "h": 293
+ },
+ "snapback-black-red-side": {
+  "w": 491,
+  "h": 254
+ },
+ "snapback-photo": {
+  "w": 1080,
+  "h": 1080
+ },
+ "snapback-white-blue-back": {
+  "w": 376,
+  "h": 283
+ },
+ "snapback-white-blue-front": {
+  "w": 372,
+  "h": 304
+ },
+ "snapback-white-blue-side": {
+  "w": 515,
+  "h": 266
+ },
+ "studded-flares-black": {
+  "w": 590,
+  "h": 1192
+ },
+ "studded-flares-black-photo": {
+  "w": 1202,
+  "h": 1600
+ },
+ "v-neck-white-navy": {
+  "w": 1044,
+  "h": 844
+ },
+ "v-neck-white-navy-photo": {
+  "w": 1214,
+  "h": 1600
+ },
+ "win-or-die-black-red-bottom": {
+  "w": 416,
+  "h": 658
+ },
+ "win-or-die-black-red-photo": {
+  "w": 1080,
+  "h": 708
+ },
+ "win-or-die-black-red-set": {
+  "w": 1000,
+  "h": 1250
+ },
+ "win-or-die-black-red-top": {
+  "w": 538,
+  "h": 664
+ },
+ "win-or-die-black-stone-bottom": {
+  "w": 416,
+  "h": 660
+ },
+ "win-or-die-black-stone-photo": {
+  "w": 1080,
+  "h": 708
+ },
+ "win-or-die-black-stone-set": {
+  "w": 1000,
+  "h": 1250
+ },
+ "win-or-die-black-stone-top": {
+  "w": 539,
+  "h": 665
+ },
+ "win-or-die-burgundy-bottom": {
+  "w": 414,
+  "h": 660
+ },
+ "win-or-die-burgundy-photo": {
+  "w": 1080,
+  "h": 708
+ },
+ "win-or-die-burgundy-set": {
+  "w": 1000,
+  "h": 1250
+ },
+ "win-or-die-burgundy-top": {
+  "w": 538,
+  "h": 664
+ },
+ "win-or-die-cream-orange-bottom": {
+  "w": 416,
+  "h": 655
+ },
+ "win-or-die-cream-orange-photo": {
+  "w": 1080,
+  "h": 708
+ },
+ "win-or-die-cream-orange-set": {
+  "w": 1000,
+  "h": 1250
+ },
+ "win-or-die-cream-orange-top": {
+  "w": 542,
+  "h": 662
+ },
+ "win-or-die-grey-black-bottom": {
+  "w": 417,
+  "h": 663
+ },
+ "win-or-die-grey-black-photo": {
+  "w": 1080,
+  "h": 1080
+ },
+ "win-or-die-grey-black-set": {
+  "w": 1000,
+  "h": 1250
+ },
+ "win-or-die-grey-black-top": {
+  "w": 540,
+  "h": 669
+ },
+ "win-or-die-grey-charcoal-bottom": {
+  "w": 412,
+  "h": 659
+ },
+ "win-or-die-grey-charcoal-photo": {
+  "w": 1080,
+  "h": 708
+ },
+ "win-or-die-grey-charcoal-set": {
+  "w": 1000,
+  "h": 1250
+ },
+ "win-or-die-grey-charcoal-top": {
+  "w": 537,
+  "h": 661
+ },
+ "win-or-die-navy-sky-bottom": {
+  "w": 416,
+  "h": 658
+ },
+ "win-or-die-navy-sky-photo": {
+  "w": 1080,
+  "h": 708
+ },
+ "win-or-die-navy-sky-set": {
+  "w": 1000,
+  "h": 1250
+ },
+ "win-or-die-navy-sky-top": {
+  "w": 536,
+  "h": 664
+ },
+ "win-or-die-olive-bottom": {
+  "w": 414,
+  "h": 657
+ },
+ "win-or-die-olive-photo": {
+  "w": 1080,
+  "h": 708
+ },
+ "win-or-die-olive-set": {
+  "w": 1000,
+  "h": 1250
+ },
+ "win-or-die-olive-top": {
+  "w": 538,
+  "h": 664
+ },
+ "win-or-die-pink-bottom": {
+  "w": 416,
+  "h": 658
+ },
+ "win-or-die-pink-photo": {
+  "w": 1080,
+  "h": 708
+ },
+ "win-or-die-pink-set": {
+  "w": 1000,
+  "h": 1250
+ },
+ "win-or-die-pink-top": {
+  "w": 538,
+  "h": 664
+ },
+ "win-or-die-royal-bottom": {
+  "w": 416,
+  "h": 658
+ },
+ "win-or-die-royal-photo": {
+  "w": 1080,
+  "h": 708
+ },
+ "win-or-die-royal-set": {
+  "w": 1000,
+  "h": 1250
+ },
+ "win-or-die-royal-top": {
+  "w": 538,
+  "h": 664
+ },
+ "woodland-camo-back": {
+  "w": 474,
+  "h": 874
+ },
+ "woodland-camo-back-photo": {
+  "w": 740,
+  "h": 978
+ },
+ "woodland-camo-bottom": {
+  "w": 284,
+  "h": 518
+ },
+ "woodland-camo-photo": {
+  "w": 740,
+  "h": 978
+ },
+ "woodland-camo-set": {
+  "w": 1000,
+  "h": 1250
+ },
+ "woodland-camo-top": {
+  "w": 481,
+  "h": 361
+ },
+ "worldwide-polo-white-black": {
+  "w": 696,
+  "h": 696
+ },
+ "worldwide-polo-white-black-photo": {
+  "w": 810,
+  "h": 1080
+ }
+}

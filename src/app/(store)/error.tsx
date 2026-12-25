@@ -1,0 +1,2 @@
+"use client";
+export default function ErrorPage({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) { return <section className="wrap py-24"><h1 className="display text-[clamp(4rem,12vw,9rem)]">That broke.</h1><p className="mt-4 max-w-md text-lg">Something went wrong on our side. Your bag is safe.{error.digest && <span className="block text-mute">Reference {error.digest}</span>}</p><button className="btn mt-6" onClick={reset}>Try again</button></section>; }

@@ -1,0 +1,2 @@
+import Link from "next/link";
+export default function NotFound() { return <section className="on-red wrap grid min-h-[75svh] content-end gap-6 bg-red py-12 text-white"><h1 className="display text-[clamp(5rem,19vw,18rem)]">Bad roll.</h1><p className="max-w-md text-xl">There is nothing at this address. The page may have moved or the piece may be gone.</p><div className="flex gap-2"><Link href="/shop" className="btn hover:!bg-white hover:!text-ink">Shop everything</Link><Link href="/" className="btn btn-line">Go home</Link></div></section>; }

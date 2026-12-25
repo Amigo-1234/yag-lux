@@ -1,0 +1,2 @@
+import { formatMoney } from "@/lib/money";
+export const Money = ({ v, was, className = "" }: { v: number | null; was?: number | null; className?: string }) => <span className={`tabular-nums ${className}`}>{was && v != null && was > v ? <><s className="mr-2 font-normal opacity-70"><span className="sr-only">Was </span>{formatMoney(was)}</s><span className="sr-only">Now </span></> : null}{formatMoney(v)}</span>;

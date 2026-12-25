@@ -1,0 +1,1 @@
+export default function Loading() { return <div role="status" aria-label="Loading"><div className="wrap py-10"><div className="skeleton h-28 w-2/3" /></div><div className="grid grid-cols-2 lg:grid-cols-4">{Array.from({ length: 8 }, (_, i) => <div key={i} className="skeleton aspect-[4/6]" />)}</div></div>; }

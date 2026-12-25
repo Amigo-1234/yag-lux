@@ -1,17 +1,19 @@
 "use server";
 import { z } from "zod";
-import { clientIp, currentUser, ensureVisitor, newToken, rateLimit } from "@/lib/auth";
+import { clientIp, currentUser, ensureVisitor, newToken, rateLimit, visitorId } from "@/lib/auth";
 import { ensureCart, findCart, getBag, loadLines, checkCoupon } from "@/lib/cart";
 import { sql } from "@/lib/db";
 import { sendEmail } from "@/lib/email";
 import { CheckoutError, createOrder, getOrder, settlePayment, shippingOptions, startPayment, type ShipOption } from "@/lib/orders";
 import { siteUrl } from "@/lib/settings";
+import { OFFLINE, rememberTempBag, restoreTempBag } from "@/lib/temp-bag";
+import { tempDb } from "@/lib/temp-db";
 import type { ActionResult, Bag } from "@/lib/types";
 import { checkoutSchema, email as emailSchema, fieldErrors, type CheckoutValues } from "@/lib/validate";
 
 const id = z.uuid();
 const fail = (error: string, fields?: Record<string, string>) => ({ ok: false as const, error, fields });
-const bagOk = async (message?: string): Promise<ActionResult<Bag>> => ({ ok: true, message, data: await getBag() });
+const bagOk = async (message?: string): Promise<ActionResult<Bag>> => { await rememberTempBag(await visitorId()); return { ok: true, message, data: await getBag() }; };
 const BUSY = "Too many tries. Wait a minute and try again.";
 
 export async function addToBag(items: { variantId: string; bottomVariantId?: string | null; quantity: number }[]): Promise<ActionResult<Bag>> {
@@ -74,9 +76,11 @@ export async function setCoupon(code: string | null): Promise<ActionResult<Bag>>
 export async function toggleWishlist(productId: string, colourId?: string | null): Promise<ActionResult<string[]>> {
   if (!id.safeParse(productId).success) return fail("That did not work.");
   const user = await currentUser(), vid = user ? null : await ensureVisitor();
+  await restoreTempBag(vid);
   const mine = user ? sql`user_id = ${user.id}` : sql`visitor_id = ${vid} and user_id is null`;
   const del = await sql`delete from wishlist_items where ${mine} and product_id = ${productId}`;
   if (!del.count) await sql`insert into wishlist_items (user_id, visitor_id, product_id, colour_id) values (${user?.id ?? null}, ${vid}, ${productId}, ${colourId ?? null}) on conflict do nothing`;
+  await rememberTempBag(vid);
   return { ok: true, message: del.count ? "Removed from wishlist" : "Saved to wishlist", data: (await sql<{ product_id: string }[]>`select product_id from wishlist_items where ${mine} order by created_at desc`).map((r) => r.product_id) };
 }
 
@@ -88,6 +92,7 @@ export async function getShipping(country: string, state: string): Promise<ShipO
 export async function placeOrder(values: CheckoutValues): Promise<ActionResult<{ url: string }>> {
   const p = checkoutSchema.safeParse(values);
   if (!p.success) return fail("Check the highlighted fields.", fieldErrors(p.error));
+  if (tempDb) return fail("This is a design preview, so orders are off. They switch on when the store's database is connected.");
   if (!(await rateLimit("checkout", 12, 600))) return fail("Too many checkout attempts. Wait a few minutes and try again.");
   const [user, cart] = await Promise.all([currentUser(), findCart()]);
   if (!cart) return fail("Your bag is empty.");
@@ -136,6 +141,7 @@ export async function subscribe(_: unknown, f: FormData): Promise<ActionResult> 
   if (f.get("website")) return { ok: true, message: "You’re on the list." }; // honeypot
   const e = emailSchema.safeParse(f.get("email")); if (!e.success) return fail("Enter a valid email address.");
   if (f.get("consent") !== "on") return fail("Tick the box so we can email you.");
+  if (tempDb) return fail(OFFLINE);
   if (!(await rateLimit("subscribe", 6, 600))) return fail(BUSY);
   const token = newToken();
   const [r] = await sql<{ unsubscribe_token: string; fresh: boolean }[]>`insert into newsletter_subscribers (email, consent_text, unsubscribe_token) values (${e.data}, ${"Email me about drops, restocks, releases and offers. I can unsubscribe any time."}, ${token})
@@ -146,12 +152,14 @@ export async function subscribe(_: unknown, f: FormData): Promise<ActionResult> 
 export async function unsubscribe(token: string) { await sql`update newsletter_subscribers set unsubscribed_at = coalesce(unsubscribed_at, now()) where unsubscribe_token = ${token}`; }
 export async function requestRestock(variantId: string, em: string): Promise<ActionResult> {
   const e = emailSchema.safeParse(em); if (!e.success || !id.safeParse(variantId).success) return fail("Enter a valid email address.");
+  if (tempDb) return fail(OFFLINE);
   if (!(await rateLimit("restock", 12, 600))) return fail(BUSY);
   await sql`insert into restock_requests (variant_id, email) select id, ${e.data} from variants where id = ${variantId} on conflict do nothing`;
   return { ok: true, message: "We’ll email you once when it’s back." };
 }
 export async function dropSignup(collectionId: string, em: string): Promise<ActionResult> {
   const e = emailSchema.safeParse(em); if (!e.success || !id.safeParse(collectionId).success) return fail("Enter a valid email address.");
+  if (tempDb) return fail(OFFLINE);
   if (!(await rateLimit("drop", 12, 600))) return fail(BUSY);
   await sql`insert into drop_signups (collection_id, email) select id, ${e.data} from collections where id = ${collectionId} and release_at > now() on conflict do nothing`;
   return { ok: true, message: "Done. We’ll email you when it opens." };
@@ -161,6 +169,7 @@ export async function sendEnquiry(_: unknown, f: FormData): Promise<ActionResult
   const p = z.object({ topic: z.enum(["Order support", "Delivery enquiry", "Returns and exchanges", "Product question", "Something else"]), name: z.string().trim().min(2, "Enter your name.").max(120), email: emailSchema, phone: z.string().trim().max(30), order_number: z.string().trim().max(20), message: z.string().trim().min(10, "Tell us a little more.").max(3000) })
     .safeParse({ topic: f.get("topic"), name: f.get("name"), email: f.get("email"), phone: f.get("phone") ?? "", order_number: f.get("order_number") ?? "", message: f.get("message") });
   if (!p.success) return fail("Check the highlighted fields.", fieldErrors(p.error));
+  if (tempDb) return fail("This is a design preview, so messages are off. Use WhatsApp or email instead.");
   if (!(await rateLimit("enquiry", 5, 900, await clientIp()))) return fail(BUSY);
   await sql`insert into enquiries ${sql(p.data)}`;
   return { ok: true, message: "Message sent. We’ll reply by email." };

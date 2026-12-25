@@ -18,7 +18,8 @@
 | Safari, Firefox, real phones | Not started |
 | Largest paint under 2.5 s | Partially implemented |
 | Search engine setup | Completed and tested |
-| Hosting | Not started |
+| Hosting, design preview on Vercel | Completed and tested |
+| Hosting, full store with a database | Not started |
 | Remaining prices (5 products) and all stock | Blocked by missing information |
 | Delivery rates and policies | Blocked by missing information |
 | Size charts, fabric and care | Blocked by missing information |

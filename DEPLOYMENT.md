@@ -2,7 +2,7 @@
 
 ## Design preview without a database
 
-Set `TEMP_DB=1` and leave `DATABASE_URL` empty. The build bakes the catalogue into an in-memory database, so every page works, but bags, orders, messages and accounts vanish when the server sleeps, and there is no admin login. Use it only to look at the design.
+Set `TEMP_DB=1` and leave `DATABASE_URL` empty. The build bakes the catalogue into an in-memory database, so every page works. Bags and wishlists travel in a cookie. Orders, messages and accounts are switched off, and there is no admin login. Use it only to look at the design.
 
 To switch to the real thing, follow the steps below, set `DATABASE_URL`, delete `TEMP_DB` and redeploy.
 

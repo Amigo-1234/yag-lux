@@ -3,11 +3,13 @@ import { currentUser, ensureVisitor, visitorId } from "./auth";
 import { sql, type Db } from "./db";
 import { applyCoupon, subtotalOf, type Coupon, type PriceLine } from "./pricing";
 import { getSettings } from "./settings";
+import { restoreTempBag } from "./temp-bag";
 import type { Bag, BagLine } from "./types";
 
 export async function findCart(db: Db = sql) {
   const [user, vid] = await Promise.all([currentUser(), visitorId()]);
   if (!user && !vid) return null;
+  if (!user) await restoreTempBag(vid);
   const [c] = await db<{ id: string; coupon_code: string | null }[]>`select id, coupon_code from carts where ${user ? sql`user_id = ${user.id}` : sql`visitor_id = ${vid}`}`;
   return c ?? null;
 }
@@ -76,6 +78,7 @@ export async function checkCoupon(code: string, lines: BagLine[], email: string 
 }
 export async function getBag(): Promise<Bag> {
   const [user, vid] = await Promise.all([currentUser(), visitorId()]);
+  if (!user) await restoreTempBag(vid);
   const wishlist = user || vid ? (await sql<{ product_id: string }[]>`select product_id from wishlist_items where ${user ? sql`user_id = ${user.id}` : sql`visitor_id = ${vid} and user_id is null`} order by created_at desc`).map((r) => r.product_id) : [];
   const empty: Bag = { lines: [], saved: [], count: 0, subtotalMinor: 0, discountMinor: 0, freeShipping: false, coupon: null, wishlist };
   const cart = await findCart(); if (!cart) return empty;

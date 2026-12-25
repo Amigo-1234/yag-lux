@@ -1,4 +1,5 @@
 "use server";
+import { tempDb } from "@/lib/temp-db";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
@@ -19,6 +20,7 @@ async function issue(userId: string, purpose: "verify_email" | "reset_password",
 export async function register(_: unknown, f: FormData): Promise<ActionResult> {
   const p = z.object({ full_name: z.string().trim().min(2, "Enter your name.").max(120), email: emailSchema, password }).safeParse(Object.fromEntries(f));
   if (!p.success) return fail("Check the highlighted fields.", fieldErrors(p.error));
+  if (tempDb) return fail("This is a design preview, so accounts are off. They switch on when the store's database is connected.");
   if (!(await rateLimit("register", 8, 3600))) return fail("Too many tries. Wait a while and try again.");
   const [u] = await sql<{ id: string }[]>`insert into users (email, password_hash, full_name) values (${p.data.email}, ${await hashPassword(p.data.password)}, ${p.data.full_name}) on conflict (email) do nothing returning id`;
   if (!u) return fail("There is already an account for that email. Sign in or reset your password.");

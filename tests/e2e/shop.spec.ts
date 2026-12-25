@@ -3,9 +3,17 @@ test("fit machine rolls and offers the fit", async ({ page }) => {
   await page.goto("/"); const m = page.getByRole("region", { name: "Build a fit" }); await m.getByRole("button", { name: "Roll" }).click(); await expect(m.getByRole("button", { name: "Get this fit" })).toBeEnabled({ timeout: 8000 });
   await m.getByRole("button", { name: "Get this fit" }).click(); await expect(page.getByRole("dialog", { name: "Get this fit" })).toBeVisible();
 });
+test("every row shows its garment after each roll", async ({ page }) => {
+  await page.goto("/"); const m = page.getByRole("region", { name: "Build a fit" }), roll = m.getByRole("button", { name: "Roll" });
+  for (let k = 0; k < 6; k++) {
+    await roll.click(); await expect(roll).toBeDisabled(); await expect(roll).toBeEnabled({ timeout: 8000 });
+    await expect.poll(() => page.evaluate(() => ["Caps", "Tops", "Bottoms"].filter((l) => { const g = [...document.querySelectorAll("[role=group]")].find((e) => e.getAttribute("aria-label")?.startsWith(`${l}:`))!, b = g.getBoundingClientRect(), x = b.left + b.width / 2;
+      return ![...g.firstElementChild!.children].some((e) => { const c = e.getBoundingClientRect(), i = e.querySelector("img"); return getComputedStyle(e).visibility === "visible" && Math.abs(c.left + c.width / 2 - x) < 4 && !!i?.complete && i.naturalWidth > 0; }); })), { message: `roll ${k + 1}: rows without a garment` }).toEqual([]);
+  }
+});
 test("menu opens, traps focus, closes with Escape and navigates", async ({ page }) => {
   await page.goto("/"); const b = page.getByRole("button", { name: /^(open )?menu/i }).first(); await b.click(); const menu = page.getByRole("dialog", { name: "Menu" }); await expect(menu).toBeVisible();
-  for (let i = 0; i < 14; i++) await page.keyboard.press("Tab"); expect(await menu.evaluate((d) => d.contains(document.activeElement) || document.activeElement === document.body), "focus never reaches the page behind").toBe(true); // body means the browser's own controls
+  for (let i = 0; i < 16; i++) { await page.keyboard.press("Tab"); expect(await menu.evaluate((d) => d.contains(document.activeElement) || document.activeElement === document.body), "focus never reaches the page behind").toBe(true); } // body means the browser's own controls
   await page.keyboard.press("Escape"); await expect(menu).toBeHidden(); await b.click(); await menu.getByRole("link", { name: "Lookbook" }).click(); await page.waitForURL("**/lookbook"); await expect(menu).toBeHidden();
 });
 test("filters live in the URL and clear", async ({ page }) => {

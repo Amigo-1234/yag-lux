@@ -17,7 +17,7 @@ const mod = (n: number, m: number) => ((n % m) + m) % m;
 const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 function Reel({ label, items, index, onSettle, enter, className, imgClass, sizes, all, widest = 9, ref }: { label: string; items: Piece[]; index: number; onSettle: (i: number) => void; enter: number; className: string; imgClass: string; sizes: string; all: 0 | 1 | 2; widest?: number; ref: Ref<Handle> }) {
-  const root = useRef<HTMLDivElement>(null), pos = useRef(index), raf = useRef(0), drag = useRef<{ x: number; p: number; t: number; v: number; moved: boolean } | null>(null), gap = useRef(300), n = items.length;
+  const root = useRef<HTMLDivElement>(null), pos = useRef(index), raf = useRef(0), drag = useRef<{ x: number; p: number; t: number; v: number; moved: boolean } | null>(null), gap = useRef(300), n = items.length, [first] = useState(index);
   const paint = useCallback(() => {
     const els = root.current?.children; if (!els) return;
     for (let i = 0; i < els.length; i++) {
@@ -48,7 +48,9 @@ function Reel({ label, items, index, onSettle, enter, className, imgClass, sizes
       onPointerDown={(e) => { cancelAnimationFrame(raf.current); e.currentTarget.setPointerCapture(e.pointerId); drag.current = { x: e.clientX, p: pos.current, t: e.timeStamp, v: 0, moved: false }; }}
       onPointerMove={(e) => { const g = drag.current; if (!g) return; const next = g.p - (e.clientX - g.x) / gap.current, dt = Math.max(1, e.timeStamp - g.t); g.v = -((next - pos.current) / dt) * 0.6 + g.v * 0.4; if (Math.abs(e.clientX - g.x) > 6) g.moved = true; pos.current = next; g.t = e.timeStamp; paint(); }}
       onPointerUp={end} onPointerCancel={end}>
-      {slots.map((p, i) => { const near = Math.min(mod(i - index, slots.length), mod(index - i, slots.length)) <= 2; return <div key={i} className={`absolute left-1/2 flex items-end will-change-transform ${imgClass}`} style={{ transform: `translateX(calc(-50% + ${(mod(i - index + slots.length / 2, slots.length) - slots.length / 2) * 300}px))`, visibility: near ? "visible" : "hidden" }}>{(i === index || all === 2 || (all === 1 && near)) && <Image src={p.url} alt="" width={p.w} height={p.h} sizes={sizes} draggable={false} priority={i === index} loading={i === index ? undefined : "eager"} fetchPriority={i === index ? "high" : "low"} className="pointer-events-none w-auto max-w-none" style={{ height: `${Math.min(1, widest / (p.w / p.h)) * 100}%` }} />}</div>; })}
+      {slots.map((p, i) => { const real = i % n, near = Math.min(mod(real - index, n), mod(index - real, n)) <= 2, at = mod(i - first + slots.length / 2, slots.length) - slots.length / 2;
+        // the inline position is only for the first paint; it never changes, so a re-render cannot undo what paint() set
+        return <div key={i} className={`absolute left-1/2 flex items-end will-change-transform ${imgClass}`} style={{ transform: `translateX(calc(-50% + ${at * 300}px))`, visibility: Math.abs(at) <= 2 ? "visible" : "hidden" }}>{(i === first || real === index && all > 0 || all === 2 || (all === 1 && near)) && <Image src={p.url} alt="" width={p.w} height={p.h} sizes={sizes} draggable={false} priority={i === first} loading={i === first ? undefined : "eager"} fetchPriority={i === first ? "high" : "low"} className="pointer-events-none w-auto max-w-none" style={{ height: `${Math.min(1, widest / (p.w / p.h)) * 100}%` }} />}</div>; })}
     </div>
     <button type="button" aria-label={`Previous: ${label.toLowerCase()}`} onClick={() => step(-1)} className="absolute top-1/2 left-1 z-20 icon-btn -translate-y-1/2 bg-paper/85 hover:bg-ink hover:text-white"><ChevronLeft size={24} /></button>
     <button type="button" aria-label={`Next: ${label.toLowerCase()}`} onClick={() => step(1)} className="absolute top-1/2 right-1 z-20 icon-btn -translate-y-1/2 bg-paper/85 hover:bg-ink hover:text-white"><ChevronRight size={24} /></button>

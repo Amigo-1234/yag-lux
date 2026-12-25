@@ -22,5 +22,6 @@
 | Remaining prices (5 products) and all stock | Blocked by missing information |
 | Delivery rates and policies | Blocked by missing information |
 | Size charts, fabric and care | Blocked by missing information |
-| Business contact details | Blocked by missing information |
+| Business email, phone and WhatsApp | Completed and tested |
+| Business address | Blocked by missing information |
 | Logo file and campaign photos | Blocked by missing information |

@@ -17,7 +17,7 @@ export default async function StoreLayout({ children }: { children: React.ReactN
   return <ShopProvider>
     <script dangerouslySetInnerHTML={{ __html: `try{if(!sessionStorage.yl_in){sessionStorage.yl_in=1;document.documentElement.dataset.intro=1;setTimeout(function(){delete document.documentElement.dataset.intro},1300)}}catch(e){}` }} />
     <div className="intro" aria-hidden><svg viewBox="0 0 420 130" width="min(70vw, 34rem)"><text x="210" y="106" textAnchor="middle">YAG LUX</text></svg></div>
-    <a href="#main" className="sr-only z-[70] bg-white px-4 py-3 font-bold focus:not-sr-only focus:fixed focus:top-2 focus:left-2">Skip to content</a>
+    <a href="#main" data-page className="sr-only z-[70] bg-white px-4 py-3 font-bold focus:not-sr-only focus:fixed focus:top-2 focus:left-2">Skip to content</a>
     {(preview || (a.enabled && a.text)) && <div data-page className="on-ink flex min-h-10 flex-wrap items-center justify-center gap-x-6 bg-ink px-4 py-1.5 text-center text-[0.95rem] text-white">{a.enabled && a.text && (a.href ? <Link href={a.href} className="font-semibold hover:underline">{a.text}</Link> : <span className="font-semibold">{a.text}</span>)}{preview && <span className="text-white/75">Preview store: no real payments</span>}</div>}
     <Header links={links.filter((l) => l.label !== "New in" && l.label !== "About")} />
     <main id="main" data-page>{children}</main>

@@ -2,7 +2,7 @@
 
 Online store and admin for YAG LUX streetwear. Next.js 16, React 19, TypeScript, Tailwind 4, PostgreSQL, Paystack, Resend.
 
-The store runs in **preview**: most prices are the client's, stock and delivery rates are demo values, and payments use a built-in simulator. It cannot take real money until the launch checklist passes.
+The store runs in **preview**: most prices are the client's, stock and delivery rates are demo values, and orders are marked as tests. Checkout finishes on WhatsApp. It cannot take real orders until the launch checklist passes.
 
 ## Run it
 
@@ -25,6 +25,7 @@ No keys are needed. Emails are stored at `/admin/emails` instead of being sent.
 npm run typecheck && npm run lint
 npm test                                      # pricing, checkout, payments, permissions
 npm run test:e2e:build && npm run test:e2e    # real browser, own database
+ALL_BROWSERS=1 npm run test:e2e -- --project=safari --project=firefox
 ```
 
 ## Where things are

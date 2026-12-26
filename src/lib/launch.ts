@@ -1,7 +1,7 @@
 import "server-only";
 import { sql } from "./db";
 import { paystackMode } from "./paystack";
-import { getSettings } from "./settings";
+import { getSettings, paysByWhatsApp } from "./settings";
 export type Check = { label: string; ok: boolean; detail: string; href?: string };
 /** Everything that must be true before real money can be taken. Enforced again when the store is switched to live. */
 export async function launchChecks(): Promise<Check[]> {
@@ -16,7 +16,7 @@ export async function launchChecks(): Promise<Check[]> {
     { label: "Delivery rates set", ok: n.rates > 0 && !n.demo_rates, detail: n.demo_rates ? `${n.demo_rates} rates are still demo` : n.rates ? "All active rates are confirmed" : "No confirmed rates", href: "/admin/rates" },
     { label: "Business details", ok: !missing.length, detail: missing.length ? `Missing: ${missing.join(", ")}` : "Complete", href: "/admin/settings" },
     { label: "Policies written", ok: !pol.length, detail: pol.length ? `Missing: ${pol.join(", ")}` : "Delivery, returns and terms are published", href: "/admin/content" },
-    { label: "Live payment key", ok: paystackMode() === "live", detail: paystackMode() === "live" ? "Paystack live key found" : paystackMode() === "test" ? "Paystack is using a test key" : "Add PAYSTACK_SECRET_KEY on the server" },
+    paysByWhatsApp(s) ? { label: "Taking payment", ok: true, detail: "Orders finish on WhatsApp and staff confirm each payment", href: "/admin/settings" } : { label: "Live payment key", ok: paystackMode() === "live", detail: paystackMode() === "live" ? "Paystack live key found" : paystackMode() === "test" ? "Paystack is using a test key" : "Add PAYSTACK_SECRET_KEY on the server" },
     { label: "Email sending", ok: !!process.env.RESEND_API_KEY && !!process.env.EMAIL_FROM, detail: process.env.RESEND_API_KEY ? "Configured" : "Add RESEND_API_KEY and EMAIL_FROM on the server" },
     { label: "Owner approval", ok: s.launch.owner_approved, detail: s.launch.owner_approved ? "Approved by the owner" : "The owner has not approved launch yet" },
   ];

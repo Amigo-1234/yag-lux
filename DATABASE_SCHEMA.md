@@ -1,6 +1,6 @@
 # Database
 
-PostgreSQL 15 or newer. Full definition: [0001_init.sql](db/migrations/0001_init.sql). [0002_rls.sql](db/migrations/0002_rls.sql) turns on row level security with no policies, so the Supabase public key can read nothing. The app connects as the table owner.
+PostgreSQL 15 or newer. Full definition: [0001_init.sql](db/migrations/0001_init.sql). [0002_rls.sql](db/migrations/0002_rls.sql) turns on row level security with no policies, so the Supabase public key can read nothing. [0003_whatsapp_and_uploads.sql](db/migrations/0003_whatsapp_and_uploads.sql) adds WhatsApp payments and stored photos. The app connects as the table owner.
 
 | Area | Tables |
 |---|---|
@@ -12,6 +12,7 @@ PostgreSQL 15 or newer. Full definition: [0001_init.sql](db/migrations/0001_init
 | Payments | `payments`, `payment_events` |
 | Stock | `inventory_reservations`, `inventory_movements`, `restock_requests` |
 | Content | `content`, `settings`, `lookbook_entries`, `lookbook_hotspots`, `faqs`, `reviews`, `enquiries`, `newsletter_subscribers`, `drop_signups` |
+| Files | `uploads` |
 | Records | `emails`, `audit_logs` |
 
 ## Rules worth knowing

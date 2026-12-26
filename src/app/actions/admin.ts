@@ -9,9 +9,10 @@ import { sendEmail } from "@/lib/email";
 import { launchChecks } from "@/lib/launch";
 import { parseMoney } from "@/lib/money";
 import { notifyRestock } from "@/lib/notify";
-import { moveOrder, recordRefund } from "@/lib/orders";
-import { createRefund } from "@/lib/paystack";
-import { siteUrl } from "@/lib/settings";
+import { confirmWhatsAppPayment, moveOrder, recordRefund } from "@/lib/orders";
+import { createRefund, paystackMode } from "@/lib/paystack";
+import { getSettings, siteUrl } from "@/lib/settings";
+import { waDigits } from "@/lib/whatsapp";
 import type { ActionResult } from "@/lib/types";
 import { email as emailSchema, fieldErrors } from "@/lib/validate";
 
@@ -167,6 +168,7 @@ export async function updateOrder(number: string, _: unknown, f: FormData): Prom
     const what = f.get("what"), text = (k: string) => String(f.get(k) ?? "").trim().slice(0, 1000);
     const [o] = await sql<{ id: string }[]>`select id from orders where number = ${number}`; if (!o) return fail("Order not found.");
     if (what === "status") { await moveOrder(number, text("to"), u, text("note"), f.get("restock") === "on"); return { ok: true, message: "Status updated." }; }
+    if (what === "paid") { if (f.get("seen") !== "on") return fail("Tick the box once you have seen the money arrive."); await confirmWhatsAppPayment(number, text("channel"), text("reference").slice(0, 120), u); return { ok: true, message: "Payment confirmed." }; }
     if (what === "tracking") { const url = text("tracking_url"); if (url && !/^https?:\/\//.test(url)) return fail("The tracking link must start with https://"); await sql`insert into shipments ${sql({ order_id: o.id, courier: text("courier"), tracking_number: text("tracking_number"), tracking_url: url })} on conflict (order_id) do update set courier = excluded.courier, tracking_number = excluded.tracking_number, tracking_url = excluded.tracking_url, updated_at = now()`; await audit(u, "order.tracking", "order", number); return { ok: true, message: "Tracking saved." }; }
     if (what === "note") { if (!text("note")) return fail("Write a note first."); await sql`insert into order_events (order_id, type, message, customer_visible, actor_id) values (${o.id}, 'note', ${text("note")}, false, ${u.id})`; return { ok: true, message: "Note added." }; }
     if (what === "resolve") { await sql`update orders set needs_attention = null where id = ${o.id}`; await audit(u, "order.resolve", "order", number); return { ok: true, message: "Marked as resolved." }; }
@@ -187,8 +189,8 @@ export async function saveContent(key: keyof typeof CONTENT_KEYS, _: unknown, f:
 export async function saveSettings(key: keyof typeof SETTING_KEYS | "commerce", _: unknown, f: FormData): Promise<ActionResult> {
   return guard("settings", async (u) => {
     let v: Record<string, unknown>;
-    if (key === "commerce") { const tax = Number(f.get("tax_percent") || 0), mins = Number(f.get("reservation_minutes") || 30); if (!(tax >= 0 && tax <= 50)) return fail("Tax must be between 0 and 50."); if (!(mins >= 10 && mins <= 240)) return fail("Hold stock for between 10 and 240 minutes."); v = { tax_percent: tax, reservation_minutes: mins, gift_message_enabled: f.get("gift_message_enabled") === "on", gift_wrap_enabled: f.get("gift_wrap_enabled") === "on", gift_wrap_minor: parseMoney(String(f.get("gift_wrap") ?? "")) ?? 0 }; }
-    else { v = Object.fromEntries(SETTING_KEYS[key].map((k) => [k, String(f.get(k) ?? "").trim().slice(0, 1000)])); for (const [k, x] of Object.entries(v)) { if (key === "social" && !isLink(k, x as string)) return fail("Links must start with https://"); if (/email$/.test(k) && x && !emailSchema.safeParse(x).success) return fail("Enter a valid email address."); } }
+    if (key === "commerce") { const tax = Number(f.get("tax_percent") || 0), mins = Number(f.get("reservation_minutes") || 30); if (!(tax >= 0 && tax <= 50)) return fail("Tax must be between 0 and 50."); if (!(mins >= 10 && mins <= 240)) return fail("Hold stock for between 10 and 240 minutes."); const method = f.get("payment_method") === "card" ? "card" : "whatsapp"; if (method === "card" && (await getSettings()).store.mode === "live" && paystackMode() !== "live") return fail("Add a live Paystack key on the server before switching to card."); const hours = Number(f.get("whatsapp_hold_hours") || 24); if (!(hours >= 1 && hours <= 72)) return fail("Hold WhatsApp orders for between 1 and 72 hours."); v = { payment_method: method, whatsapp_hold_hours: hours, tax_percent: tax, reservation_minutes: mins, gift_message_enabled: f.get("gift_message_enabled") === "on", gift_wrap_enabled: f.get("gift_wrap_enabled") === "on", gift_wrap_minor: parseMoney(String(f.get("gift_wrap") ?? "")) ?? 0 }; }
+    else { v = Object.fromEntries(SETTING_KEYS[key].map((k) => [k, String(f.get(k) ?? "").trim().slice(0, 1000)])); for (const [k, x] of Object.entries(v)) { if (key === "social" && !isLink(k, x as string)) return fail("Links must start with https://"); if (/email$/.test(k) && x && !emailSchema.safeParse(x).success) return fail("Enter a valid email address."); if (k === "whatsapp" && x && !waDigits(x as string)) return fail("Write the WhatsApp number with its country code, like +234 902 571 8146."); } }
     await sql`insert into settings (key, value) values (${key}, ${json(v)}) on conflict (key) do update set value = excluded.value, updated_at = now()`; await audit(u, "settings.save", "settings", key, key === "commerce" ? v : undefined); return { ok: true, message: "Saved." };
   });
 }

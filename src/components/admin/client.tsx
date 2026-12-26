@@ -24,8 +24,20 @@ export function ActButton({ action, label, confirm, btn = "btn btn-line" }: { ac
     {res && (!res.ok || res.message) && <p role={res.ok ? "status" : "alert"} className={`mt-2 font-semibold ${res.ok ? "" : "text-red-deep"}`}>{res.ok ? res.message : res.error}</p>}</div>;
 }
 export type Uploaded = { url: string; width: number; height: number; type: "image" | "video" };
+const LIMIT = 3.5 * 1024 * 1024;
+/** Phone photos are often bigger than a host accepts in one request, so large ones are scaled down before sending. */
+async function fit(file: File): Promise<Blob> {
+  if (file.type === "video/mp4") { if (file.size > 4 * 1024 * 1024) throw new Error("Videos can be up to 4 MB. Post longer ones on TikTok or Instagram."); return file; }
+  if (file.size <= LIMIT) return file;
+  const bmp = await createImageBitmap(file).catch(() => { throw new Error("That photo could not be opened. Try a JPG or PNG."); }), c = document.createElement("canvas");
+  for (const [max, type] of [[2500, "image/webp"], [2500, "image/jpeg"], [1800, "image/jpeg"]] as const) {
+    const k = Math.min(1, max / Math.max(bmp.width, bmp.height)); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k); c.getContext("2d")!.drawImage(bmp, 0, 0, c.width, c.height);
+    const b = await new Promise<Blob | null>((r) => c.toBlob(r, type, 0.9)); if (b && b.size <= LIMIT) return b;
+  }
+  throw new Error("That photo is too large. Try a smaller copy.");
+}
 export async function upload(file: File): Promise<Uploaded> {
-  const f = new FormData(); f.set("file", file); const r = await fetch("/api/admin/upload", { method: "POST", body: f }), b = await r.json().catch(() => ({ error: "Upload failed. Try again." })); if (!r.ok) throw new Error(b.error); return b;
+  const f = new FormData(); f.set("file", await fit(file), file.name); const r = await fetch("/api/admin/upload", { method: "POST", body: f }), b = await r.json().catch(() => ({ error: "Upload failed. Try again." })); if (!r.ok) throw new Error(b.error); return b;
 }
 /** Uploads a file and keeps its address in a hidden input, for use inside ordinary forms. */
 export function MediaField({ name, label, value, hint, video }: { name: string; label: string; value: string | null; hint?: string; video?: boolean }) {

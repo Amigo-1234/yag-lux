@@ -1,4 +1,4 @@
-import { expect, signIn, sql, test } from "./helpers";
+import { addToBag, checkout, expect, signIn, sql, test, uniq } from "./helpers";
 // These change the whole store, so they run on their own after everything else (see playwright.config.ts).
 test.describe.configure({ mode: "serial" });
 test("a scheduled drop counts down and cannot be bought early", async ({ page }) => {
@@ -15,4 +15,15 @@ test("a delivered order can be reviewed once approved, and returned", async ({ p
 test("closing the shop shows the holding page and keeps the admin open", async ({ page }) => {
   await signIn(page, "owner"); await page.goto("/admin/settings"); await page.getByRole("button", { name: "Close the shop" }).click(); await page.getByRole("button", { name: /^Yes/ }).click(); await expect(page.getByText("The shop is closed to visitors.")).toBeVisible();
   await page.goto("/shop"); await expect(page.getByText("Back soon.")).toBeVisible(); await page.goto("/admin/settings"); await page.getByRole("button", { name: "Open the shop" }).click(); await expect(page.getByText("The shop is open.")).toBeVisible(); await page.goto("/shop"); await expect(page.getByRole("heading", { name: "Everything" })).toBeVisible();
+});
+test("card checkout: decline, retry, approve, receipt and tracking", async ({ page }) => {
+  await sql`update settings set value = value || '{"payment_method":"card"}' where key = 'commerce'`;
+  try {
+  const em = `${uniq()}@e2e.test`; await addToBag(page, "woodland-camo-set", "", "M"); await checkout(page, em, "card"); await page.getByRole("button", { name: "Decline payment" }).click(); await page.waitForURL(/\/order\//);
+  const [o] = await sql`select * from orders where email = ${em}`; expect(o.payment_status).not.toBe("paid");
+  await page.getByRole("button", { name: "Try payment again" }).click(); await page.waitForURL(/\/pay\/sandbox\//); await page.getByRole("button", { name: "Approve payment" }).click(); await page.waitForURL(/\/order\//); await expect(page.getByRole("link", { name: "Receipt" })).toBeVisible();
+  const [p] = await sql`select payment_status, fulfilment_status from orders where email = ${em}`; expect(p).toMatchObject({ payment_status: "paid", fulfilment_status: "confirmed" }); expect((await (await page.request.get("/api/bag")).json()).bag.count).toBe(0);
+  await page.goto("/track-order"); await page.getByLabel(/order number/i).fill(o.number); await page.getByLabel(/email/i).first().fill("someone@else.test"); await page.locator("main").getByRole("button").first().click(); await expect(page.getByRole("alert").filter({ hasText: /./ }).first()).toBeVisible();
+  await page.getByLabel(/email/i).first().fill(em); await page.locator("main").getByRole("button").first().click(); await page.waitForURL(/\/track-order\/.+/); await expect(page.getByText("Payment confirmed").first()).toBeVisible();
+  } finally { await sql`update settings set value = value || '{"payment_method":"whatsapp"}' where key = 'commerce'`; }
 });

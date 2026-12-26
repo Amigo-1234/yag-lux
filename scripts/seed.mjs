@@ -163,7 +163,7 @@ export async function seed(sql, { reset = false } = {}) {
       store: { mode: "preview", maintenance: false },
       business: { name: "YAG LUX", email: "Teetoyagi24@gmail.com", phone: "+20 122 756 2336", whatsapp: "+234 902 571 8146", address: "", hours: "" },
       social: { tiktok: "https://www.tiktok.com/@yag_lux", instagram: "https://www.instagram.com/yag_lux.01" },
-      commerce: { tax_percent: 0, gift_message_enabled: true, gift_wrap_enabled: false, gift_wrap_minor: 0, reservation_minutes: 30 },
+      commerce: { tax_percent: 0, gift_message_enabled: true, gift_wrap_enabled: false, gift_wrap_minor: 0, reservation_minutes: 30, payment_method: "whatsapp", whatsapp_hold_hours: 24 },
       notifications: { order_email: "Teetoyagi24@gmail.com", low_stock_email: "" },
       launch: { owner_approved: false },
       analytics: { ga_id: "", meta_pixel_id: "", tiktok_pixel_id: "", search_console: "" },

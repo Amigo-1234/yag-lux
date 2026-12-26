@@ -1,12 +1,17 @@
 import { createHmac } from "node:crypto";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { jar } from "./stubs/headers";
-import { addToBag, setCoupon, updateLine } from "@/app/actions/shop";
+import sharp from "sharp";
+import { GET as serve } from "@/app/uploads/[name]/route";
+import { formatMoney } from "@/lib/money";
+import { saveUpload } from "@/lib/storage";
+import { orderMessage, waDigits } from "@/lib/whatsapp";
+import { addToBag, sandboxPay, setCoupon, updateLine } from "@/app/actions/shop";
 import { POST as webhook } from "@/app/api/paystack/webhook/route";
 import { mergeGuest } from "@/lib/cart";
 import { listProducts } from "@/lib/catalog";
 import { sql } from "@/lib/db";
-import { createOrder, moveOrder, recordRefund, releaseExpired, settlePayment, startPayment, type CheckoutInput } from "@/lib/orders";
+import { confirmWhatsAppPayment, createOrder, getOrder, moveOrder, recordRefund, releaseExpired, settlePayment, startPayment, type CheckoutInput } from "@/lib/orders";
 import { requestRestock } from "@/app/actions/shop";
 import { notifyRestock } from "@/lib/notify";
 
@@ -25,7 +30,8 @@ async function input(cartId: string, over: Partial<CheckoutInput> = {}): Promise
 }
 const pay = async (orderId: string) => { await startPayment(orderId); const [p] = await sql`select reference, amount_minor from payments where order_id = ${orderId} order by created_at desc limit 1`; return p as unknown as { reference: string; amount_minor: number }; };
 const settle = (p: { reference: string; amount_minor: number }, o: object = {}) => settlePayment({ provider: "sandbox", eventKey: `success:${p.reference}`, type: "charge.success", reference: p.reference, status: "success", amount: p.amount_minor, currency: "NGN", payload: {}, ...o });
-beforeEach(async () => { await sql`update variants set stock = 12, reserved = 0 where sku in (${CAP}, ${SET})`; await sql`delete from rate_limits`; });
+const method = (m: "card" | "whatsapp") => sql`update settings set value = value || ${sql.json({ payment_method: m })} where key = 'commerce'`;
+beforeEach(async () => { await method("card"); await sql`update variants set stock = 12, reserved = 0 where sku in (${CAP}, ${SET})`; await sql`delete from rate_limits`; });
 afterAll(() => sql.end());
 
 describe("checkout", () => {
@@ -94,6 +100,43 @@ describe("payments", () => {
     const many = await Promise.all([send(sig), send(sig), send(sig)].map(async (r) => ((await (await r).json()) as { outcome: string }).outcome));
     expect(many.filter((x) => x === "paid")).toHaveLength(1); expect((await variant(CAP)).stock).toBe(11);
     process.env.PAYSTACK_SECRET_KEY = "";
+  });
+});
+describe("WhatsApp ordering", () => {
+  const staff = async () => (await sql`insert into users (email, role) values (${`${crypto.randomUUID()}@x.co`}, 'owner') returning *`)[0] as never;
+  const place = async (email = "a@example.com") => { await method("whatsapp"); const o = await createOrder(await input(await shopper(CAP, 2), { email })); await startPayment(o.id); return o; };
+  it("saves the order unpaid, holds stock for a day and tells the shop", async () => {
+    const o = await place("wa@example.com"), full = (await getOrder({ id: o.id }))!;
+    expect(full).toMatchObject({ payment_status: "pending", fulfilment_status: "awaiting_payment", paid_at: null });
+    const h = (+new Date(full.held_until!) - Date.now()) / 36e5; expect(h).toBeGreaterThan(23.9); expect(h).toBeLessThan(24.1);
+    await startPayment(o.id); expect((await getOrder({ id: o.id }))!.payments).toHaveLength(1); // pressing twice changes nothing
+    expect((await sql`select template from emails where dedupe_key like ${`%${o.id}`}`).map((e) => e.template).sort()).toEqual(["admin_new_order", "order_received"]);
+    const msg = orderMessage(full, "YAG LUX"); expect(msg).toContain("TEST ORDER"); expect(msg).toContain(o.number); expect(msg).toContain(`Total: ${formatMoney(o.total_minor)}`); expect(msg).toContain("1 Test Street, Ikeja, Lagos"); expect(msg).not.toContain(o.access_token);
+  });
+  it("is paid only when staff confirm, and only once", async () => {
+    const o = await place(), me = await staff(); await expect(confirmWhatsAppPayment(o.number, "guess", "", me)).rejects.toThrow(/how the customer paid/);
+    const r = await Promise.allSettled([1, 2, 3].map(() => confirmWhatsAppPayment(o.number, "bank_transfer", "GTB 1", me))); expect(r.filter((x) => x.status === "fulfilled")).toHaveLength(1);
+    expect(await variant(CAP)).toMatchObject({ stock: 10, reserved: 0 }); expect(await getOrder({ id: o.id })).toMatchObject({ payment_status: "paid", fulfilment_status: "confirmed" });
+    expect(await sql`select 1 from audit_logs where action = 'order.payment_confirmed' and entity_id = ${o.number}`).toHaveLength(1);
+    await recordRefund(o.number, 100000, "partial", me, async () => { throw new Error("must not call Paystack"); }); expect((await getOrder({ id: o.id }))!.refunds[0].method).toBe("recorded");
+  });
+  it("cannot be paid by the simulator or confirmed after cancelling", async () => {
+    const o = await place(), me = await staff(), [p] = await sql`select reference from payments where order_id = ${o.id}`; expect((await sandboxPay(p.reference, "success")).ok).toBe(false);
+    await moveOrder(o.number, "cancelled", me); expect((await variant(CAP)).reserved).toBe(0); await expect(confirmWhatsAppPayment(o.number, "cash", "", me)).rejects.toThrow(/not waiting/);
+  });
+  it("lets go of stock after the hold, and flags a late payment when it has sold out", async () => {
+    const o = await place(), me = await staff(); await sql`update inventory_reservations set expires_at = now() - interval '1 minute' where order_id = ${o.id}`; await releaseExpired();
+    expect((await variant(CAP)).reserved).toBe(0); expect((await getOrder({ id: o.id }))!.held_until).toBeNull();
+    await sql`update variants set stock = 0 where sku = ${CAP}`; await confirmWhatsAppPayment(o.number, "bank_transfer", "", me); expect(await getOrder({ id: o.id })).toMatchObject({ payment_status: "paid", needs_attention: expect.stringContaining("sold out") });
+  });
+  it("card orders cannot be confirmed by hand", async () => { const o = await createOrder(await input(await shopper(CAP))); await pay(o.id); await expect(confirmWhatsAppPayment(o.number, "cash", "", await staff())).rejects.toThrow(/Only orders placed through WhatsApp/); });
+  it("writes numbers the way WhatsApp needs them", () => { expect(waDigits("+234 902 571 8146")).toBe("2349025718146"); expect(waDigits("0803 000 0000", "NG")).toBe("2348030000000"); expect(waDigits("0803 000 0000", "GH")).toBe(""); expect(waDigits("")).toBe(""); });
+});
+describe("uploads", () => {
+  it("stores a re-encoded photo in the database and serves it", async () => {
+    const png = await sharp({ create: { width: 3000, height: 1000, channels: 3, background: "#d3131b" } }).png().toBuffer(), u = await saveUpload(new File([new Uint8Array(png)], "a.png", { type: "image/png" })); expect(u).toMatchObject({ width: 2000, type: "image" });
+    const get = (name: string) => serve(new Request("http://x"), { params: Promise.resolve({ name }) }), r = await get(u.url.split("/").pop()!); expect(r.headers.get("content-type")).toBe("image/webp"); expect((await sharp(Buffer.from(await r.arrayBuffer())).metadata()).width).toBe(2000);
+    expect((await get("../../.env")).status).toBe(404); expect((await get(`${crypto.randomUUID()}.webp`)).status).toBe(404); await expect(saveUpload(new File(["<script>"], "a.png", { type: "image/png" }))).rejects.toThrow(/JPG, PNG/);
   });
 });
 describe("after the sale", () => {

@@ -11,6 +11,8 @@
 | Accounts, password reset | Tested |
 | Order tracking, returns, verified reviews | Tested |
 | Restock alerts, scheduled drops | Tested |
+| WhatsApp orders, payment confirmed by staff | Tested |
+| Photo upload, stored in the database | Tested |
 | Payment simulator, webhook checks, retries | Tested |
 | Admin products, stock, orders, refunds, discounts, content | Tested |
 | Roles, audit log, launch lock, closing the shop | Tested |

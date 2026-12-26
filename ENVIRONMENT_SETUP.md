@@ -6,10 +6,11 @@ Copy `.env.example` to `.env.local`. Everything is optional on your own computer
 |---|---|---|
 | `DATABASE_URL` | Production | Uses the project database on port 54329 |
 | `NEXT_PUBLIC_SITE_URL` | Production. Links in emails, sitemap | `http://localhost:3100` |
+| `DATABASE_POOL` | Optional. Connections per server | 10 |
 | `CRON_SECRET` | Scheduled jobs | `/api/cron` refuses every call |
-| `PAYSTACK_SECRET_KEY` | Paystack | Built-in payment simulator |
+| `PAYSTACK_SECRET_KEY` | Paystack, once Settings is switched to card | Built-in payment simulator |
 | `RESEND_API_KEY`, `EMAIL_FROM` | Sending email | Emails saved at `/admin/emails`, marked preview |
-| `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_BUCKET` | Storing uploads | Files go to `.data/uploads` on disk |
+| `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_BUCKET` | Storing uploads elsewhere | Files are stored in the database |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google sign-in | Button is hidden |
 
 Only `NEXT_PUBLIC_SITE_URL` reaches the browser. Never put `NEXT_PUBLIC_` in front of a key.

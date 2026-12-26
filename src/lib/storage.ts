@@ -1,10 +1,9 @@
 import "server-only";
-import { mkdir, writeFile } from "node:fs/promises";
-import path from "node:path";
 import sharp from "sharp";
+import { sql } from "./db";
 
-const MAX_IMAGE = 12 * 1024 * 1024, MAX_VIDEO = 40 * 1024 * 1024;
-export const UPLOAD_DIR = path.join(process.cwd(), ".data", "uploads");
+const MAX_IMAGE = 12 * 1024 * 1024, MAX_VIDEO = 4 * 1024 * 1024; // hosts cap a request at about 4.5 MB
+/** Uses Supabase Storage when it is set up, otherwise the store's own database. */
 async function put(name: string, body: Buffer, type: string) {
   const { SUPABASE_URL: base, SUPABASE_SERVICE_ROLE_KEY: key, SUPABASE_BUCKET: bucket = "media" } = process.env;
   if (base && key) {
@@ -12,15 +11,14 @@ async function put(name: string, body: Buffer, type: string) {
     if (!r.ok) throw new Error(`Storage upload failed (${r.status})`);
     return `${base}/storage/v1/object/public/${bucket}/${name}`;
   }
-  await mkdir(UPLOAD_DIR, { recursive: true });
-  await writeFile(path.join(UPLOAD_DIR, name), body);
+  await sql`insert into uploads (name, content_type, body) values (${name}, ${type}, ${body})`;
   return `/uploads/${name}`;
 }
 /** Images are decoded and re-encoded, which rejects disguised files and strips metadata. */
 export async function saveUpload(file: File) {
   const buf = Buffer.from(await file.arrayBuffer()), id = crypto.randomUUID();
   if (file.type === "video/mp4") {
-    if (buf.length > MAX_VIDEO) throw new Error("Videos can be up to 40 MB.");
+    if (buf.length > MAX_VIDEO) throw new Error("Videos can be up to 4 MB. Post longer ones on TikTok or Instagram.");
     if (buf.subarray(4, 8).toString() !== "ftyp") throw new Error("That is not a valid MP4 video.");
     return { url: await put(`${id}.mp4`, buf, "video/mp4"), width: 0, height: 0, type: "video" as const };
   }

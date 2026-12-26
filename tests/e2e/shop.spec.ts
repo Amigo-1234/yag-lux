@@ -3,6 +3,9 @@ test("fit machine rolls and offers the fit", async ({ page }) => {
   await page.goto("/"); const m = page.getByRole("region", { name: "Build a fit" }); await m.getByRole("button", { name: "Roll" }).click(); await expect(m.getByRole("button", { name: "Get this fit" })).toBeEnabled({ timeout: 8000 });
   await m.getByRole("button", { name: "Get this fit" }).click(); await expect(page.getByRole("dialog", { name: "Get this fit" })).toBeVisible();
 });
+test("the Roll button is on screen and uncovered on short laptop screens", async ({ page, isMobile }) => {
+  test.skip(isMobile, "laptop sizes"); for (const [width, height] of [[1280, 720], [1366, 768], [1440, 900]]) { await page.setViewportSize({ width, height }); await page.goto("/"); const roll = page.getByRole("button", { name: "Roll" }); await expect(roll).toBeInViewport({ ratio: 1 }); await roll.click({ trial: true }); }
+});
 test("every row shows its garment after each roll", async ({ page }) => {
   await page.goto("/"); const m = page.getByRole("region", { name: "Build a fit" }), roll = m.getByRole("button", { name: "Roll" });
   for (let k = 0; k < 6; k++) {
@@ -33,15 +36,16 @@ test("bag persists, changes quantity, takes a coupon and empties", async ({ page
   await bag.getByPlaceholder("Discount code").fill("preview10"); await bag.getByRole("button", { name: "Apply" }).click(); await expect(bag.getByText("−₦16,000")).toBeVisible();
   await page.goto("/cart"); await expect(page.locator("main").getByText("₦144,000")).toBeVisible(); await page.locator("main").getByRole("button", { name: "Remove Win or Die Set" }).click(); await expect(page.locator("main").getByText("Nothing in here yet.")).toBeVisible();
 });
-test("guest checkout: decline, retry, approve, receipt and tracking", async ({ page }) => {
-  const em = `${uniq()}@e2e.test`; await addToBag(page, "woodland-camo-set", "", "M"); await checkout(page, em); await page.getByRole("button", { name: "Decline payment" }).click(); await page.waitForURL(/\/order\//);
-  const [o] = await sql`select * from orders where email = ${em}`; expect(o.payment_status).not.toBe("paid");
-  await page.getByRole("button", { name: "Try payment again" }).click(); await page.waitForURL(/\/pay\/sandbox\//); await page.getByRole("button", { name: "Approve payment" }).click(); await page.waitForURL(/\/order\//); await expect(page.getByRole("link", { name: "Receipt" })).toBeVisible();
-  const [p] = await sql`select payment_status, fulfilment_status from orders where email = ${em}`; expect(p).toMatchObject({ payment_status: "paid", fulfilment_status: "confirmed" }); expect((await (await page.request.get("/api/bag")).json()).bag.count).toBe(0);
+test("guest order goes to WhatsApp with everything in the message, and can be tracked", async ({ page }) => {
+  const em = `${uniq()}@e2e.test`; await addToBag(page, "woodland-camo-set", "", "M"); await checkout(page, em); const [o] = await sql`select number, access_token, payment_status, total_minor from orders where email = ${em}`; expect(o.payment_status).toBe("pending");
+  await expect(page.getByRole("heading", { name: "Now send it." })).toBeVisible(); const link = page.getByRole("link", { name: "Send order on WhatsApp" }), href = new URL((await link.getAttribute("href"))!);
+  expect(`${href.origin}${href.pathname}`).toBe("https://wa.me/2349025718146"); const text = href.searchParams.get("text")!; for (const s of ["TEST ORDER", o.number, "Woodland Camo", "1 Test Street", (o.total_minor / 100).toLocaleString("en-NG")]) expect(text).toContain(s);
+  await expect.poll(async () => (await (await page.request.get("/api/bag")).json()).bag.count).toBe(0); await expect(page.getByRole("link", { name: "Receipt" })).toHaveCount(0); expect((await page.request.get(`/order/${o.access_token}/receipt`)).status()).toBe(404);
   await page.goto("/track-order"); await page.getByLabel(/order number/i).fill(o.number); await page.getByLabel(/email/i).first().fill("someone@else.test"); await page.locator("main").getByRole("button").first().click(); await expect(page.getByRole("alert").filter({ hasText: /./ }).first()).toBeVisible();
-  await page.getByLabel(/email/i).first().fill(em); await page.locator("main").getByRole("button").first().click(); await page.waitForURL(/\/track-order\/.+/); await expect(page.getByText("Payment confirmed").first()).toBeVisible();
+  await page.getByLabel(/email/i).first().fill(em); await page.locator("main").getByRole("button").first().click(); await page.waitForURL(/\/track-order\/.+/); await expect(page.getByRole("link", { name: "Send order on WhatsApp" })).toBeVisible();
+  await sql`update inventory_reservations set expires_at = now() - interval '1 minute' where order_id = (select id from orders where number = ${o.number})`; await page.reload(); await page.getByRole("button", { name: "Hold them again" }).click(); await expect(page.getByRole("link", { name: "Send order on WhatsApp" })).toBeVisible();
 });
-test("checkout shows field errors instead of submitting", async ({ page }) => { await addToBag(page, "no-hustle-snapback", "", ""); await page.goto("/checkout"); await page.getByLabel("State").selectOption("Lagos"); await page.getByRole("button", { name: /^Pay ₦/ }).click(); await expect(page.getByText("Check the fields marked above.")).toBeVisible(); await expect(page).toHaveURL(/checkout/); });
+test("checkout shows field errors instead of submitting", async ({ page }) => { await addToBag(page, "no-hustle-snapback", "", ""); await page.goto("/checkout"); await page.getByLabel("State").selectOption("Lagos"); await page.getByRole("button", { name: /^Place order, ₦/ }).click(); await expect(page.getByText("Check the fields marked above.")).toBeVisible(); await expect(page).toHaveURL(/checkout/); });
 test("a piece without a price can be asked about but not bought", async ({ page }) => {
   await page.goto("/products/portrait-tee"); const ask = page.getByRole("link", { name: "Ask for the price on WhatsApp" }); await expect(ask).toHaveAttribute("href", /^https:\/\/wa\.me\/2349025718146\?text=.*Portrait/); await expect(page.locator("main").getByRole("button", { name: /Add to bag|Choose a size|Buy now/ })).toHaveCount(0);
 });

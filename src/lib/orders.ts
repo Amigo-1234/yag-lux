@@ -5,7 +5,7 @@ import { json, sql, type Db, type Tx } from "./db";
 import { sendEmail } from "./email";
 import { initTransaction, paystackMode } from "./paystack";
 import { shippingCost, subtotalOf, totals } from "./pricing";
-import { getSettings, siteUrl } from "./settings";
+import { getSettings, holdMinutes, paysByWhatsApp, siteUrl } from "./settings";
 import type { BagLine } from "./types";
 
 export class CheckoutError extends Error {}
@@ -21,7 +21,7 @@ export type Order = {
 };
 export type OrderItem = { id: string; product_id: string | null; variant_id: string | null; bottom_variant_id: string | null; product_name: string; product_slug: string; colour_name: string; size_label: string; sku: string; image_url: string | null; unit_price_minor: number; quantity: number; price_status: string };
 export type OrderEvent = { id: string; type: string; message: string; customer_visible: boolean; created_at: Date; actor: string | null };
-export type FullOrder = Order & { items: OrderItem[]; events: OrderEvent[]; shipment: { courier: string; tracking_number: string; tracking_url: string } | null; payments: { id: string; provider: string; reference: string; amount_minor: number; status: string; channel: string | null; failure_reason: string | null; created_at: Date }[]; refunds: { id: string; amount_minor: number; reason: string; method: string; created_at: Date }[] };
+export type FullOrder = Order & { held_until: string | null; items: OrderItem[]; events: OrderEvent[]; shipment: { courier: string; tracking_number: string; tracking_url: string } | null; payments: { id: string; provider: string; reference: string; amount_minor: number; status: string; channel: string | null; failure_reason: string | null; created_at: Date }[]; refunds: { id: string; amount_minor: number; reason: string; method: string; created_at: Date }[] };
 
 // ───────────── shipping options ─────────────
 export type ShipOption = { id: string; name: string; kind: string; cost: number; min_days: number | null; max_days: number | null; rate_status: string };
@@ -66,7 +66,7 @@ export async function releaseExpired() {
 // ───────────── checkout ─────────────
 export async function createOrder(input: CheckoutInput): Promise<Order> {
   await releaseExpired();
-  const { store, commerce } = await getSettings();
+  const settings = await getSettings(), { store, commerce } = settings;
   return sql.begin(async (tx) => {
     const [dupe] = await tx<Order[]>`select * from orders where checkout_key = ${input.checkoutKey}`;
     if (dupe) return dupe;
@@ -96,7 +96,7 @@ export async function createOrder(input: CheckoutInput): Promise<Order> {
     })} returning *`;
     const items = lines.map((l) => ({ order_id: o.id, product_id: l.productId, variant_id: l.variantId, bottom_variant_id: l.bottomVariantId, product_name: l.name, product_slug: l.slug, colour_name: l.colour, size_label: l.size, sku: l.sku, image_url: l.image, unit_price_minor: l.unitMinor!, price_status: l.priceStatus, quantity: l.quantity }));
     await tx`insert into order_items ${tx(items)}`;
-    await hold(tx, o.id, items, commerce.reservation_minutes);
+    await hold(tx, o.id, items, holdMinutes(settings));
     await tx`insert into order_events (order_id, type, message) values (${o.id}, 'awaiting_payment', 'Order placed. Waiting for payment.')`;
     return o;
   }) as Promise<Order>;
@@ -104,15 +104,21 @@ export async function createOrder(input: CheckoutInput): Promise<Order> {
 
 /** Starts (or restarts) payment. Returns the URL the shopper should be sent to. */
 export async function startPayment(orderId: string): Promise<string> {
-  const { commerce } = await getSettings();
+  const settings = await getSettings(), minutes = holdMinutes(settings), wa = paysByWhatsApp(settings);
   const p = await sql.begin(async (tx) => {
     const [o] = await tx<Order[]>`select * from orders where id = ${orderId} for update`;
     if (!o) throw new CheckoutError("We could not find that order.");
     if (o.payment_status !== "pending" && o.payment_status !== "failed") return { done: o };
     if (o.fulfilment_status === "cancelled") throw new CheckoutError("That order was cancelled.");
     const [h] = await tx<{ n: number }[]>`select count(*)::int n from inventory_reservations where order_id = ${o.id} and status = 'held'`;
-    if (h.n) await tx`update inventory_reservations set expires_at = now() + ${commerce.reservation_minutes} * interval '1 minute' where order_id = ${o.id} and status = 'held'`;
-    else await hold(tx, o.id, await tx<OrderItem[]>`select * from order_items where order_id = ${o.id}`, commerce.reservation_minutes);
+    if (h.n) await tx`update inventory_reservations set expires_at = now() + ${minutes} * interval '1 minute' where order_id = ${o.id} and status = 'held'`;
+    else await hold(tx, o.id, await tx<OrderItem[]>`select * from order_items where order_id = ${o.id}`, minutes);
+    if (wa) { // a second press on the button must not start a second payment
+      const [open] = await tx`select 1 from payments where order_id = ${o.id} and provider = 'whatsapp' and status = 'pending'`;
+      if (!open) await tx`insert into payments (order_id, provider, reference, amount_minor, currency) values (${o.id}, 'whatsapp', ${`${o.number}-WA-${crypto.randomUUID().slice(0, 8)}`}, ${o.total_minor}, ${o.currency})`;
+      await tx`update orders set payment_status = 'pending' where id = ${o.id}`;
+      return { done: o, sent: true };
+    }
     const provider: "paystack" | "sandbox" = o.mode === "live" || paystackMode() === "test" ? "paystack" : "sandbox";
     if (o.mode === "live" && paystackMode() !== "live") throw new CheckoutError("Payments are not available right now.");
     const reference = `${o.number}-${crypto.randomUUID().slice(0, 8)}`;
@@ -120,7 +126,7 @@ export async function startPayment(orderId: string): Promise<string> {
     await tx`update orders set payment_status = 'pending' where id = ${o.id}`;
     return { o, provider, reference };
   });
-  if ("done" in p) return `/order/${p.done!.access_token}`;
+  if ("done" in p) { if (p.sent) await afterPlaced(p.done!.id).catch((e) => console.error("order notifications failed", e)); return `/order/${p.done!.access_token}`; }
   if (p.provider === "sandbox") return `/pay/sandbox/${p.reference}`;
   const { authorization_url } = await initTransaction({ email: p.o.email, amount: p.o.total_minor, currency: p.o.currency, reference: p.reference, callback_url: `${siteUrl()}/pay/callback`, metadata: { order_number: p.o.number } });
   await sql`update payments set authorization_url = ${authorization_url} where reference = ${p.reference}`;
@@ -128,7 +134,7 @@ export async function startPayment(orderId: string): Promise<string> {
 }
 
 // ───────────── settlement: the only place an order becomes paid ─────────────
-export type Settlement = { provider: "sandbox" | "paystack"; eventKey: string; type: string; reference: string; status: "success" | "failed" | "abandoned"; amount: number; currency: string; channel?: string; reason?: string; payload: unknown };
+export type Settlement = { provider: "sandbox" | "paystack" | "whatsapp"; eventKey: string; type: string; reference: string; status: "success" | "failed" | "abandoned"; amount: number; currency: string; channel?: string; reason?: string; payload: unknown };
 export async function settlePayment(s: Settlement): Promise<"paid" | "failed" | "duplicate" | "already_processed" | "mismatch" | "unknown_reference"> {
   const { outcome, orderId } = await sql.begin(async (tx): Promise<{ outcome: "paid" | "failed" | "duplicate" | "already_processed" | "mismatch" | "unknown_reference"; orderId?: string }> => {
     const [ev] = await tx`insert into payment_events (provider, event_key, reference, type, payload) values (${s.provider}, ${s.eventKey}, ${s.reference}, ${s.type}, ${json(s.payload)}) on conflict do nothing returning id`;
@@ -172,6 +178,24 @@ export async function settlePayment(s: Settlement): Promise<"paid" | "failed" | 
   if (outcome === "paid" && orderId) await afterPaid(orderId).catch((e) => console.error("post-payment notifications failed", e));
   return outcome;
 }
+/** An order sent over WhatsApp may be the only sign of a sale, so the shop hears about it before it is paid. */
+async function afterPlaced(orderId: string) {
+  const o = (await getOrder({ id: orderId }))!, { notifications } = await getSettings();
+  await sendEmail("order_received", o.email, o, `order_received:${o.id}`);
+  await sendEmail("admin_new_order", notifications.order_email, o, `admin_new_order:${o.id}`);
+}
+/** Staff confirm that the money for a WhatsApp order has arrived. Goes through the same settlement as card payments. */
+export const MANUAL_CHANNELS: Record<string, string> = { bank_transfer: "Bank transfer", cash: "Cash", other: "Other" };
+export async function confirmWhatsAppPayment(number: string, channel: string, reference: string, actor: User) {
+  if (!Object.hasOwn(MANUAL_CHANNELS, channel)) throw new Error("Choose how the customer paid.");
+  const [p] = await sql<{ id: string; fulfilment_status: string; total_minor: number; currency: string; reference: string }[]>`select o.id, o.fulfilment_status, o.total_minor, o.currency, p.reference from orders o join payments p on p.order_id = o.id and p.provider = 'whatsapp' where o.number = ${number} order by p.created_at desc limit 1`;
+  if (!p) throw new Error("Only orders placed through WhatsApp can be confirmed by hand.");
+  if (p.fulfilment_status !== "awaiting_payment") throw new Error("This order is not waiting for payment.");
+  const r = await settlePayment({ provider: "whatsapp", eventKey: `confirmed:${p.reference}`, type: "staff.confirmed", reference: p.reference, status: "success", amount: p.total_minor, currency: p.currency, channel, payload: { confirmed_by: actor.id, channel, reference } });
+  if (r !== "paid") throw new Error("This payment has already been confirmed.");
+  await sql`insert into order_events (order_id, type, message, customer_visible, actor_id) values (${p.id}, 'payment_confirmed_by_staff', ${`${MANUAL_CHANNELS[channel]}${reference ? `, reference ${reference}` : ""}`}, false, ${actor.id})`;
+  await audit(actor, "order.payment_confirmed", "order", number, { channel, reference, amount: p.total_minor });
+}
 async function afterPaid(orderId: string) {
   const o = (await getOrder({ id: orderId }))!, { notifications } = await getSettings();
   await sendEmail("order_confirmation", o.email, o, `order_confirmation:${o.id}`);
@@ -187,6 +211,7 @@ export async function getOrder(by: { id: string } | { token: string } | { number
   const [o] = await sql<FullOrder[]>`select o.*,
     (select json_agg(i order by i.product_name) from order_items i where i.order_id = o.id) items,
     coalesce((select json_agg(json_build_object('id', e.id, 'type', e.type, 'message', e.message, 'customer_visible', e.customer_visible, 'created_at', e.created_at, 'actor', u.email) order by e.created_at) from order_events e left join users u on u.id = e.actor_id where e.order_id = o.id), '[]') events,
+    (select min(h.expires_at) from inventory_reservations h where h.order_id = o.id and h.status = 'held' and h.expires_at > now()) held_until,
     (select row_to_json(s) from shipments s where s.order_id = o.id) shipment,
     coalesce((select json_agg(p order by p.created_at) from payments p where p.order_id = o.id), '[]') payments,
     coalesce((select json_agg(r order by r.created_at) from refunds r where r.order_id = o.id), '[]') refunds

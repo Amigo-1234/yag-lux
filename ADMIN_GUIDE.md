@@ -4,7 +4,17 @@ Sign in at `/admin`. It works on a phone: tap the menu at the top right.
 
 ## An order comes in
 
-1. Open **Orders**. New paid orders say "Payment confirmed".
+Customers place the order on the site, then send it to the shop's WhatsApp.
+
+1. Match the order number in the message to **Orders** and open it. Trust the total in the admin, because a WhatsApp message can be edited.
+2. Reply with how to pay.
+3. When you have **seen the money in the account**, use **Confirm payment** on the order. A screenshot from the customer is not proof.
+
+Stock is held for 24 hours. If nobody pays, it goes back on sale by itself. To let it go sooner, cancel the order.
+
+Then:
+
+1. Check it says "Payment confirmed".
 2. Print the **Packing slip**.
 3. Move the order to Processing, then Packed.
 4. Add the courier and tracking number and press **Save tracking**.
@@ -13,7 +23,7 @@ Sign in at `/admin`. It works on a phone: tap the menu at the top right.
 
 "Needs attention" means something did not match, such as a payment that arrived after the stock hold ended. Read the note, fix it, then press **Mark as resolved**.
 
-To refund, open the order and use **Refund**. Paystack payments go back to the customer. If you cancel a paid order, refund it as well: cancelling does not send money back.
+To refund, open the order and use **Refund**. For WhatsApp orders, send the money back yourself, then record it. Paystack payments go back to the customer. If you cancel a paid order, refund it as well: cancelling does not send money back.
 
 ## Products
 

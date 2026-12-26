@@ -78,7 +78,7 @@ export function FitMachine({ caps, tops, bottoms, start, headline, sub, cta }: {
     setRolling(false);
   };
   const band = (p: Piece) => ({ backgroundColor: p.stage });
-  return <section aria-label="Build a fit" onPointerEnter={() => setAll(2)} onFocus={() => setAll(2)} className="grid lg:h-[clamp(38rem,calc(100svh-6.5rem),58rem)] lg:grid-cols-[minmax(24rem,5fr)_7fr]">
+  return <section aria-label="Build a fit" onPointerEnter={() => setAll(2)} onFocus={() => setAll(2)} className="grid lg:min-h-[clamp(38rem,calc(100svh-6.5rem),58rem)] lg:grid-cols-[minmax(24rem,5fr)_7fr]">
     <div className="relative h-[min(56svh,34rem)] overflow-hidden lg:order-2 lg:h-auto" >
       <div aria-hidden className="absolute inset-0 grid grid-rows-[20fr_40fr_40fr]"><div className="stage" style={band(cap)} /><div className="stage" style={band(top)} /><div className="stage" style={band(bottom)} /></div>
       <div aria-hidden className="absolute inset-y-0 left-1/2 flex w-[min(46%,44cqh)] -translate-x-1/2 justify-between opacity-60 max-sm:w-1/2"><span className="stitch-v" /><span className="stitch-v" /></div>
@@ -90,7 +90,7 @@ export function FitMachine({ caps, tops, bottoms, start, headline, sub, cta }: {
       {house && !rolling && <p className="stamp display pointer-events-none absolute top-[17%] right-[5%] z-40 rotate-6 bg-ink px-3 pt-2 pb-1 text-3xl text-white sm:text-5xl">Full house</p>}
     </div>
     <div className="on-ink flex flex-col justify-between gap-5 bg-ink px-5 py-6 lg:gap-7 text-white sm:px-10 lg:order-1 lg:py-10 xl:px-12">
-      <div><h1 className="display text-[clamp(3.6rem,18vw,7.5rem)] lg:text-[clamp(5rem,min(10.5vw,21svh),11.5rem)]">{headline}</h1>{sub && <p className="mt-3 max-w-sm text-lg text-white/85 max-lg:hidden">{sub}</p>}</div>
+      <div><h1 className="display text-[clamp(3.6rem,18vw,7.5rem)] lg:text-[clamp(4.5rem,min(10.5vw,32svh-8.5rem),11.5rem)]">{headline}</h1>{sub && <p className="mt-3 max-w-sm text-lg text-white/85 max-lg:hidden [@media(max-height:50rem)]:hidden">{sub}</p>}</div>
       <div className="flex flex-col"><div aria-hidden className="stitch mb-4 text-white/50 max-lg:hidden" />
         <div aria-live="polite" aria-busy={rolling} className={`min-h-[8.5rem] transition-opacity max-lg:order-2 max-lg:mt-5 ${rolling ? "opacity-40" : ""}`}><ul>{pieces.map((p) => <li key={p.key} className="flex justify-between gap-4 py-0.5"><Link href={`/products/${p.slug}?colour=${p.colour}`} className="min-w-0 hover:underline"><b>{p.name}</b> <span className="text-white/75">{p.colourName}</span></Link><Money v={p.price} /></li>)}</ul>
           <p className="mt-2 flex justify-between gap-4 text-lg font-bold"><span>{brokenSets ? "Mixed fit" : "Total"}</span><Money v={total} /></p>{brokenSets && <p className="text-[0.95rem] text-white/75">Sets are sold as a top and bottom together.</p>}</div>

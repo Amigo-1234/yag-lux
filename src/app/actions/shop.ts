@@ -122,12 +122,14 @@ export async function sandboxPay(reference: string, status: "success" | "failed"
   await settlePayment({ provider: "sandbox", eventKey: `${status}:${reference}`, type: `charge.${status}`, reference, status, amount: p.amount_minor, currency: p.currency, channel: "test", reason: status === "failed" ? "Declined by the test bank." : status === "abandoned" ? "Payment was not completed." : undefined, payload: { simulated: true, status } });
   return { ok: true, data: { url: `/order/${p.access_token}` } };
 }
-/** Clears the bag once the shopper lands on a paid order. */
+/** Clears the bag once the shopper lands on a paid order, or one placed through WhatsApp. */
 export async function clearPaidBag(token: string) {
   const [cart, o] = await Promise.all([findCart(), getOrder({ token })]);
-  if (!cart || !o?.paid_at || Date.now() - new Date(o.paid_at).getTime() > 36e5) return;
+  // a WhatsApp order is complete for the shopper once it is placed
+  const at = o?.paid_at ?? (o?.payments.at(-1)?.provider === "whatsapp" ? o.created_at : null);
+  if (!cart || !o || !at || Date.now() - new Date(at).getTime() > 36e5) return;
   const ids = o.items.map((i) => i.variant_id).filter(Boolean) as string[];
-  if (ids.length) await sql`delete from cart_items where cart_id = ${cart.id} and not saved_for_later and created_at < ${o.paid_at} and variant_id in ${sql(ids)}`;
+  if (ids.length) await sql`delete from cart_items where cart_id = ${cart.id} and not saved_for_later and created_at < ${at} and variant_id in ${sql(ids)}`;
   await sql`update carts set coupon_code = null where id = ${cart.id}`;
 }
 

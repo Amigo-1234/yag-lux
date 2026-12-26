@@ -1,14 +1,15 @@
 # Test report
 
-25 December 2026, on a Mac, against a local production build with the payment simulator.
+26 December 2026, on a Mac, against a local production build, plus one full run on the live preview site.
 
 | Check | Result |
 |---|---|
 | Typecheck and lint | Clean |
 | Production build | Passes |
 | `npm audit` | 0 known vulnerabilities |
-| Unit and integration | 45 of 45 pass |
-| Browser tests (Chromium, desktop and phone size) | 65 pass, 1 skipped on purpose (the width sweep runs once, on desktop) |
+| Unit and integration | 52 of 52 pass |
+| Browser tests (Chromium, desktop and phone size) | 67 pass, 2 skipped on purpose (desktop-only checks) |
+| Shop tests in Safari's and Firefox's engines | 33 pass, 1 skipped on purpose |
 
 ## Lighthouse, mobile, simulated slow 4G
 
@@ -24,7 +25,9 @@ SEO is low because the preview store blocks search engines on purpose. In live m
 
 ## Covered
 
-- **Payments:** approve, decline, retry, wrong amount, wrong currency, forged signature, and the same webhook three times at once.
+- **WhatsApp orders:** the message holds the right order and total, stock is held for a day then freed, only staff can confirm payment and only once, and a late payment for a sold-out piece is flagged.
+- **Live site, phone size:** order, WhatsApp link, sign-in, payment confirmation, photo upload, scheduled job, blocked access for visitors. Pages answered in 0.2 to 0.3 seconds. The test order was removed.
+- **Card payments, simulated:** approve, decline, retry, wrong amount, wrong currency, forged signature, and the same webhook three times at once.
 - **Stock:** eight buyers racing for the last item gives exactly one sale. Abandoned orders return their stock.
 - **Permissions:** every admin action refuses signed-out users and customers. Each role is held to its own area.
 - **Shopping:** products without a price, contact links, fit machine, menu, filters, search, wishlist, bag, coupons, guest checkout, tracking, accounts, password reset, reviews, returns, scheduled drops.
@@ -34,7 +37,8 @@ SEO is low because the preview store blocks search engines on purpose. In live m
 
 ## Not tested
 
-- Real Paystack, Resend, Google sign-in, Supabase or any hosting. No accounts were available.
-- Safari, Firefox and physical phones.
+- Real Paystack, Resend, Google sign-in or Supabase. No accounts were available.
+- Physical phones, and the WhatsApp app itself opening with the message.
+- Lighthouse was last measured on 25 December, before the homepage height fix.
 - Screen readers. Automated checks find only some accessibility problems.
 - Heavy traffic.

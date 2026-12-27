@@ -74,10 +74,13 @@ export async function ensureVisitor() {
   return id;
 }
 export async function clientIp() { const h = await headers(); return h.get("x-forwarded-for")?.split(",")[0].trim() || h.get("x-real-ip") || "local"; }
+const limitKey = (name: string, id: string) => `${name}:${sha256(id).slice(0, 32)}`;
+/** Forgets earlier attempts, for when someone has just proved who they are. */
+export async function clearRateLimit(name: string, id: string) { await sql`delete from rate_limits where key = ${limitKey(name, id)}`; }
 /** Fixed-window limiter in Postgres, shared by every server instance. */
 export async function rateLimit(name: string, max: number, seconds: number, id?: string) {
   if (process.env.DISABLE_RATE_LIMIT === "1" && process.env.NODE_ENV !== "production") return true;
-  const key = `${name}:${sha256(id ?? (await clientIp())).slice(0, 32)}`;
+  const key = limitKey(name, id ?? (await clientIp()));
   const [r] = await sql<{ count: number }[]>`insert into rate_limits (key, count, resets_at) values (${key}, 1, now() + ${seconds} * interval '1 second')
     on conflict (key) do update set count = case when rate_limits.resets_at < now() then 1 else rate_limits.count + 1 end,
       resets_at = case when rate_limits.resets_at < now() then excluded.resets_at else rate_limits.resets_at end returning count`;

@@ -137,7 +137,7 @@ export async function trackOrder(_: unknown, f: FormData): Promise<ActionResult<
   if (!(await rateLimit("track", 10, 600))) return fail(BUSY);
   const number = String(f.get("number") ?? "").trim().toUpperCase(), em = String(f.get("email") ?? "").trim().toLowerCase();
   const [o] = await sql<{ access_token: string }[]>`select access_token from orders where number = ${number} and email = ${em}`;
-  return o ? { ok: true, data: { url: `/track-order/${o.access_token}` } } : fail("No order matches that number and email. Check both against your confirmation email.");
+  return o ? { ok: true, data: { url: `/track-order/${o.access_token}` } } : fail("No order matches that number and email. The number is on your order page and in the WhatsApp message you sent us.");
 }
 export async function subscribe(_: unknown, f: FormData): Promise<ActionResult> {
   if (f.get("website")) return { ok: true, message: "You’re on the list." }; // honeypot

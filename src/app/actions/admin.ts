@@ -5,7 +5,7 @@ import { resource, type FieldDef } from "@/lib/admin-resources";
 import { assertStaff, audit, hashPassword, newToken, type Role, type User } from "@/lib/auth";
 import { parseCsv } from "@/lib/csv";
 import { json, sql, type Tx } from "@/lib/db";
-import { sendEmail } from "@/lib/email";
+import { emailOn, sendEmail } from "@/lib/email";
 import { launchChecks } from "@/lib/launch";
 import { parseMoney } from "@/lib/money";
 import { notifyRestock } from "@/lib/notify";
@@ -232,7 +232,7 @@ export async function eraseCustomer(id: string): Promise<ActionResult> {
 export async function announceCollection(id: string): Promise<ActionResult> {
   return guard("content", async (u) => {
     const [c] = await sql`select id, name, tagline, slug, published, release_at from collections where id = ${uuid.parse(id)}`;
-    if (!c?.published || (c.release_at && c.release_at > new Date())) return fail("Publish the collection, and wait for its release time, before announcing it.");
+    if (!c?.published || (c.release_at && c.release_at > new Date())) return fail("Publish the collection, and wait for its release time, before announcing it."); if (!emailOn()) return fail("Email sending is not set up yet, so nobody would get this. Set it up first.");
     const subs = await sql<{ email: string; unsubscribe_token: string }[]>`select email, unsubscribe_token from newsletter_subscribers where unsubscribed_at is null`, n: Record<string, number> = {};
     for (let i = 0; i < subs.length; i += 10) for (const r of await Promise.all(subs.slice(i, i + 10).map((s) => sendEmail("new_collection", s.email, { name: c.name, tagline: c.tagline, url: `${siteUrl()}/collections/${c.slug}`, unsubscribe: `${siteUrl()}/unsubscribe/${s.unsubscribe_token}` }, `drop:${c.id}:${s.email}`)))) n[r] = (n[r] ?? 0) + 1;
     await audit(u, "collection.announce", "collection", id, n);

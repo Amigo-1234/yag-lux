@@ -3,6 +3,8 @@ import { sql } from "./db";
 import { formatMoney } from "./money";
 import { getSettings, siteUrl } from "./settings";
 
+/** True once real messages can leave. Until then they are only stored for staff to read. */
+export const emailOn = () => !!process.env.RESEND_API_KEY && !!process.env.EMAIL_FROM;
 const esc = (s: unknown) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 type OrderMail = { number: string; access_token: string; full_name: string; currency: string; subtotal_minor: number; discount_minor: number; shipping_minor: number; gift_minor: number; tax_minor: number; total_minor: number; mode: string; items: { product_name: string; colour_name: string; size_label: string; quantity: number; unit_price_minor: number }[]; shipment?: { courier: string; tracking_number: string; tracking_url: string } | null };
 type Msg = { subject: string; heading: string; body: string; cta?: { label: string; href: string }; note?: string };

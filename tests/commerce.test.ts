@@ -1,5 +1,5 @@
 import { createHmac } from "node:crypto";
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { jar } from "./stubs/headers";
 import sharp from "sharp";
 import { GET as serve } from "@/app/uploads/[name]/route";
@@ -150,11 +150,13 @@ describe("after the sale", () => {
     await recordRefund(o.number, o.total_minor - 100000, "rest", actor, async () => null);
     expect((await sql`select payment_status from orders where id = ${o.id}`)[0].payment_status).toBe("refunded");
   });
-  it("sends each restock alert once", async () => {
+  it("keeps restock alerts until email works, then sends each once", async () => {
     await sql`update variants set stock = 0 where sku = ${CAP}`; const v = await variant(CAP);
     await requestRestock(v.id, "Wait@Example.com"); await requestRestock(v.id, "wait@example.com");
     expect(await notifyRestock([v.id])).toBe(0); await sql`update variants set stock = 5 where id = ${v.id}`;
-    expect(await notifyRestock([v.id])).toBe(1); expect(await notifyRestock([v.id])).toBe(0);
+    expect(await notifyRestock([v.id])).toBe(0); expect(await sql`select 1 from restock_requests where variant_id = ${v.id} and notified_at is null`).toHaveLength(1); // email is off: nothing used up
+    const mail = vi.fn(async () => Response.json({ id: "m1" })); vi.stubGlobal("fetch", mail); vi.stubEnv("RESEND_API_KEY", "re_test"); vi.stubEnv("EMAIL_FROM", "shop@example.com");
+    try { expect(await notifyRestock([v.id])).toBe(1); expect(await notifyRestock([v.id])).toBe(0); expect(mail).toHaveBeenCalledTimes(1); expect((await sql`select status from emails where to_email = 'wait@example.com'`)[0].status).toBe("sent"); } finally { vi.unstubAllGlobals(); vi.unstubAllEnvs(); }
   });
 });
 describe("bag", () => {

@@ -1,7 +1,8 @@
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import * as admin from "@/app/actions/admin";
 import { GET as exportCsv } from "@/app/api/admin/export/[kind]/route";
-import { createSession, newToken } from "@/lib/auth";
+import { changePassword, login } from "@/app/actions/auth";
+import { createSession, hashPassword, newToken } from "@/lib/auth";
 import { parseCsv, toCsv } from "@/lib/csv";
 import { sql } from "@/lib/db";
 import { jar } from "./stubs/headers";
@@ -43,4 +44,24 @@ describe("lists, stock and imports", () => {
 describe("csv", () => {
   it("round-trips quotes, commas and new lines", () => { const r = [{ a: 'He said "hi", ok', b: "two\nlines" }]; expect(parseCsv(toCsv(r, ["a", "b"]))).toEqual(r); });
   it("defuses spreadsheet formulas", () => expect(toCsv([{ a: "=HYPERLINK(1)", b: "-5" }], ["a", "b"])).toBe("a,b\r\n'=HYPERLINK(1),-5"));
+});
+describe("passwords and announcements", () => {
+  it("locks an account after wrong passwords, but never for signing in correctly", async () => {
+    const u = await as("owner", { password_hash: await hashPassword("right-password-1") }), go = (pw: string) => login(null, form({ email: u.email, password: pw })).catch(() => "in"); await sql`delete from rate_limits`;
+    for (let i = 0; i < 10; i++) expect(await go("right-password-1"), `sign-in ${i + 1}`).toBe("in");
+    await sql`delete from rate_limits`; for (let i = 0; i < 8; i++) expect(await go("wrong")).toMatchObject({ error: expect.stringContaining("do not match") }); expect(await go("right-password-1")).toMatchObject({ error: expect.stringContaining("Too many") }); await sql`delete from rate_limits`;
+  });
+  it("changes a password only with the current one, and signs out other devices", async () => {
+    const u = await as("owner", { password_hash: await hashPassword("old-password-1") }), mine = jar.get("yl_session"); await createSession(u.id); jar.set("yl_session", mine!);
+    expect(await changePassword(null, form({ current: "wrong", password: "new-password-1" }))).toMatchObject({ ok: false }); expect(await changePassword(null, form({ current: "old-password-1", password: "short" }))).toMatchObject({ ok: false });
+    expect(await changePassword(null, form({ current: "old-password-1", password: "new-password-1" }))).toMatchObject({ ok: true }); expect(await sql`select 1 from sessions where user_id = ${u.id}`).toHaveLength(1); expect(jar.get("yl_session")).not.toBe(mine);
+    expect(await changePassword(null, form({ current: "new-password-1", password: "newer-password-1" }))).toMatchObject({ ok: true }); jar.clear(); expect(await changePassword(null, form({ current: "x", password: "newer-password-2" }))).toMatchObject({ ok: false });
+  });
+  it("announces a collection to current subscribers only, once, and not before email works", async () => {
+    await as("owner"); const [c] = await sql`select id from collections where published and (release_at is null or release_at <= now()) limit 1`; await sql`delete from newsletter_subscribers`;
+    await sql`insert into newsletter_subscribers (email, consent_text, unsubscribe_token, unsubscribed_at) values ('in@example.com', 'x', 'tok-in', null), ('out@example.com', 'x', 'tok-out', now())`;
+    expect(await admin.announceCollection(c.id)).toMatchObject({ ok: false }); expect(await sql`select 1 from emails where template = 'new_collection'`).toHaveLength(0);
+    const mail = vi.fn(async (...a: unknown[]) => { void a; return Response.json({ id: "m" }); }); vi.stubGlobal("fetch", mail); vi.stubEnv("RESEND_API_KEY", "re_test"); vi.stubEnv("EMAIL_FROM", "shop@example.com");
+    try { expect(await admin.announceCollection(c.id)).toMatchObject({ ok: true, message: "1 sent." }); expect(await admin.announceCollection(c.id)).toMatchObject({ message: "1 already told." }); expect(mail).toHaveBeenCalledTimes(1); expect(JSON.stringify(mail.mock.calls[0])).toContain("unsubscribe/tok-in"); } finally { vi.unstubAllGlobals(); vi.unstubAllEnvs(); }
+  });
 });

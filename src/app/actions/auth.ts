@@ -3,10 +3,10 @@ import { tempDb } from "@/lib/temp-db";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { createSession, currentUser, destroySession, hashPassword, mergeSafe, newToken, rateLimit, sha256, verifyPassword } from "@/lib/account";
+import { clearRateLimit, createSession, currentUser, destroySession, hashPassword, mergeSafe, newToken, rateLimit, sha256, verifyPassword } from "@/lib/account";
 import { sql } from "@/lib/db";
-import { sendEmail } from "@/lib/email";
-import { siteUrl } from "@/lib/settings";
+import { emailOn, sendEmail } from "@/lib/email";
+import { getSettings, siteUrl } from "@/lib/settings";
 import type { ActionResult } from "@/lib/types";
 import { addressSchema, email as emailSchema, fieldErrors, password, phone } from "@/lib/validate";
 
@@ -33,6 +33,7 @@ export async function login(_: unknown, f: FormData): Promise<ActionResult> {
   if (!(await rateLimit("login", 20, 900)) || !(await rateLimit("login-email", 8, 900, em))) return fail("Too many tries. Wait 15 minutes, or reset your password.");
   const [u] = await sql<{ id: string; password_hash: string | null; role: string }[]>`select id, password_hash, role from users where email = ${em} and disabled_at is null`;
   if (!(await verifyPassword(pw, u?.password_hash ?? null))) return fail("That email and password do not match.");
+  await clearRateLimit("login-email", em); // only wrong passwords count towards the lock
   await createSession(u.id); await mergeSafe(u.id);
   redirect(f.get("admin") && u.role !== "customer" ? "/admin" : safeNext(f.get("next")));
 }
@@ -42,6 +43,7 @@ export async function forgotPassword(_: unknown, f: FormData): Promise<ActionRes
   if (!(await rateLimit("forgot", 5, 900))) return fail("Too many tries. Wait 15 minutes and try again.");
   const [u] = await sql<{ id: string }[]>`select id from users where email = ${e.data} and disabled_at is null`;
   if (u) await sendEmail("reset_password", e.data, { url: `${siteUrl()}/reset-password?token=${await issue(u.id, "reset_password", 1)}` });
+  if (!emailOn()) { const { business: b } = await getSettings(); return fail(`We cannot email reset links yet. ${b.whatsapp ? `Message us on WhatsApp at ${b.whatsapp}` : "Contact us"} from the number on your account and we will help you back in.`); }
   return { ok: true, message: "If there is an account for that email, a reset link is on its way." };
 }
 export async function resetPassword(_: unknown, f: FormData): Promise<ActionResult> {
@@ -52,6 +54,17 @@ export async function resetPassword(_: unknown, f: FormData): Promise<ActionResu
   await sql`delete from sessions where user_id = ${t.user_id}`; // sign out everywhere
   await createSession(t.user_id);
   redirect("/account");
+}
+/** Works without email, and signs out every other device. */
+export async function changePassword(_: unknown, f: FormData): Promise<ActionResult> {
+  const u = await currentUser(); if (!u) return fail("Sign in again.");
+  if (!(await rateLimit("change-password", 8, 900, u.id))) return fail("Too many tries. Wait 15 minutes and try again.");
+  const next = password.safeParse(f.get("password")); if (!next.success) return fail("Use at least 10 characters for the new password.");
+  const [row] = await sql<{ password_hash: string | null }[]>`select password_hash from users where id = ${u.id}`;
+  if (!(await verifyPassword(String(f.get("current") ?? ""), row.password_hash))) return fail("Your current password is not right.");
+  await sql`update users set password_hash = ${await hashPassword(next.data)} where id = ${u.id}`;
+  await sql`delete from sessions where user_id = ${u.id}`; await createSession(u.id);
+  return { ok: true, message: "Password changed. Any other devices have been signed out." };
 }
 export async function resendVerification(): Promise<ActionResult> {
   const u = await currentUser(); if (!u || u.email_verified_at) return fail("Nothing to confirm.");

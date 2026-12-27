@@ -61,4 +61,8 @@ People waiting for that size are emailed when it returns.
 | Order manager | Dashboard, orders, returns, customers, messages, emails |
 | Inventory manager | Products, stock, restock requests |
 
-Only the owner adds staff. The temporary password is shown once, so pass it on straight away. Ask them to change it with "Forgot your password?".
+Only the owner adds staff. The temporary password is shown once, so pass it on straight away. Ask them to change it straight away: menu, then **Password**.
+
+## Until email is set up
+
+Nothing is emailed. Messages are kept under **Emails**. If a customer is locked out, the owner can open their reset email there, copy the link and send it on WhatsApp. First check it is really them. Restock and release alerts wait and go out once email works.

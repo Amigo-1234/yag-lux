@@ -18,10 +18,11 @@
 | Roles, audit log, launch lock, closing the shop | Tested |
 | CSV import and export | Tested |
 | Customer erasure | Tested |
-| Separate top and bottom sizes | Unverified: built, no demo product uses it |
-| Collection announcement emails | Unverified: built, permission check tested only |
-| Gift message and gift wrap | Unverified |
-| Lookbook, category, size chart and delivery editors | Unverified: same editor as discounts, which is tested |
+| Separate top and bottom sizes | Tested |
+| Collection announcements, with a stand-in for the email service | Tested |
+| Gift message and gift wrap | Tested |
+| Lookbook, category, size chart, question and delivery editors | Tested |
+| Changing your password | Tested |
 | Campaign photo and video on the homepage | Unverified: no media supplied |
 | Paystack payments and refunds | Unverified: needs keys |
 | Email delivery | Unverified: needs keys |

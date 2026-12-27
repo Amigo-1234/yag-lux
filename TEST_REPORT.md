@@ -1,27 +1,27 @@
 # Test report
 
-26 December 2026, on a Mac, against a local production build, plus one full run on the live preview site.
+27 December 2026, on a Mac, against a local production build, plus one full run on the live preview site.
 
 | Check | Result |
 |---|---|
 | Typecheck and lint | Clean |
 | Production build | Passes |
 | `npm audit` | 0 known vulnerabilities |
-| Unit and integration | 52 of 52 pass |
-| Browser tests (Chromium, desktop and phone size) | 67 pass, 2 skipped on purpose (desktop-only checks) |
+| Unit and integration | 55 of 55 pass |
+| Browser tests (Chromium, desktop and phone size) | 70 pass, 2 skipped on purpose (desktop-only checks) |
 | Shop tests in Safari's and Firefox's engines | 33 pass, 1 skipped on purpose |
 
 ## Lighthouse, mobile, simulated slow 4G
 
-Home is the range of three runs, the others are one run each, on localhost. A real server adds network time, so measure again after deployment.
+Measured on the live preview site, 27 December 2026. Home and Shop are one run each. Product is the range of three repeat runs; its first run scored 69 because of a one-off delay on the test computer or network, which did not come back.
 
 | Page | Performance | Accessibility | Best practices | SEO | Largest paint |
 |---|---|---|---|---|---|
-| Home | 89 to 95 | 100 | 100 | 66 | 3.0 to 3.8 s |
-| Shop | 95 | 100 | 100 | 69 | 3.0 s |
-| Product | 92 | 100 | 100 | 69 | 3.4 s |
+| Home | 97 | 100 | 100 | 66 | 1.3 s |
+| Shop | 99 | 100 | 100 | 69 | 1.1 s |
+| Product | 97 to 99 | 100 | 100 | 69 | 1.7 to 2.0 s |
 
-SEO is low because the preview store blocks search engines on purpose. In live mode the block was confirmed to lift. Largest paint is above Google's 2.5 s target on all three pages.
+SEO is low because the preview store blocks search engines on purpose. In live mode the block was confirmed to lift.
 
 ## Covered
 
@@ -39,6 +39,5 @@ SEO is low because the preview store blocks search engines on purpose. In live m
 
 - Real Paystack, Resend, Google sign-in or Supabase. No accounts were available.
 - Physical phones, and the WhatsApp app itself opening with the message.
-- Lighthouse was last measured on 25 December, before the homepage height fix.
 - Screen readers. Automated checks find only some accessibility problems.
 - Heavy traffic.

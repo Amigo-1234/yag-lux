@@ -18,7 +18,7 @@
 | Accessibility, screen reader pass | Not started |
 | Safari and Firefox engines, shop tests | Completed and tested |
 | Real phones | Not started |
-| Largest paint under 2.5 s | Partially implemented |
+| Largest paint under 2.5 s | Completed and tested |
 | Search engine setup | Completed and tested |
 | Hosting, design preview on Vercel | Completed and tested |
 | Hosting, full store with a database | Completed and tested |

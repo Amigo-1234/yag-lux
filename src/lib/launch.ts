@@ -1,5 +1,6 @@
 import "server-only";
 import { sql } from "./db";
+import { emailOn } from "./email";
 import { paystackMode } from "./paystack";
 import { getSettings, paysByWhatsApp } from "./settings";
 export type Check = { label: string; ok: boolean; detail: string; href?: string };
@@ -17,7 +18,7 @@ export async function launchChecks(): Promise<Check[]> {
     { label: "Business details", ok: !missing.length, detail: missing.length ? `Missing: ${missing.join(", ")}` : "Complete", href: "/admin/settings" },
     { label: "Policies written", ok: !pol.length, detail: pol.length ? `Missing: ${pol.join(", ")}` : "Delivery, returns and terms are published", href: "/admin/content" },
     paysByWhatsApp(s) ? { label: "Taking payment", ok: true, detail: "Orders finish on WhatsApp and staff confirm each payment", href: "/admin/settings" } : { label: "Live payment key", ok: paystackMode() === "live", detail: paystackMode() === "live" ? "Paystack live key found" : paystackMode() === "test" ? "Paystack is using a test key" : "Add PAYSTACK_SECRET_KEY on the server" },
-    { label: "Email sending", ok: !!process.env.RESEND_API_KEY && !!process.env.EMAIL_FROM, detail: process.env.RESEND_API_KEY ? "Configured" : "Add RESEND_API_KEY and EMAIL_FROM on the server" },
+    { label: "Email sending", ok: emailOn(), detail: emailOn() ? "Configured" : "Add RESEND_API_KEY and EMAIL_FROM on the server" },
     { label: "Owner approval", ok: s.launch.owner_approved, detail: s.launch.owner_approved ? "Approved by the owner" : "The owner has not approved launch yet" },
   ];
 }
